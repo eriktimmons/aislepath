@@ -24,7 +24,7 @@ for store_key, url in AD_SOURCES.items():
             '{"price": float, "unit": "lb|ea|can|loaf|gal|dz", "type": "weekly_ad"}.\n\n'
             + text
         )
-        resp = client.models.generate_content(model="gemini-2.5-flash", contents=prompt)
+        resp = client.models.generate_content(model="gemini-3.5-flash-lite", contents=prompt)
         raw = resp.text.strip().removeprefix("```json").removesuffix("```").strip()
         weekly_items = json.loads(raw)
         data["stores"][store_key]["prices"].update(weekly_items)
