@@ -258,8 +258,10 @@
       <span id="cartWarningPill" class="pill warn" style="display:none;"></span>
     </div>
     <div class="controls">
-      <button id="scanBtn">Scan / Upload List</button>
-      <input id="photoInput" type="file" accept="image/*" capture="environment" style="display:none;" />
+      <button id="takePhotoBtn">Take Photo</button>
+      <button id="uploadGalleryBtn">Upload from Gallery</button>
+      <input id="cameraInput" type="file" accept="image/*" capture="environment" style="display:none;" />
+      <input id="galleryInput" type="file" accept="image/*" style="display:none;" />
       <button id="toggleShoppingBtn" class="primary">Shopping Mode</button>
       <button id="toggleEditBtn">Edit Map</button>
       <label class="pill" style="cursor:pointer;">
@@ -288,7 +290,8 @@
         <input id="geminiKeyInput" type="password" placeholder="Optional Gemini API key (saved in browser)" style="width:100%; margin-bottom:8px;" />
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
           <button id="ocrBtn" class="primary">Transcribe Photo</button>
-          <button id="pickPhotoAgainBtn">Choose Photo</button>
+          <button id="retakeCameraBtn">Take Photo</button>
+          <button id="pickGalleryBtn">From Gallery</button>
           <button id="demoFlagsBtn">Sample Flags</button>
         </div>
         <div id="ocrStatus" class="item-sub" style="margin-top:6px;"></div>
@@ -761,21 +764,19 @@
       renderAll();
     }
 
-    // Photo / Scan Events
-    const photoInput = document.getElementById("photoInput");
+    // Photo / Scan Events (Camera + Gallery)
+    const cameraInput = document.getElementById("cameraInput");
+    const galleryInput = document.getElementById("galleryInput");
     const geminiKeyInput = document.getElementById("geminiKeyInput");
     geminiKeyInput.value = localStorage.getItem("aislepath_gemini_key") || "";
     geminiKeyInput.onchange = () => localStorage.setItem("aislepath_gemini_key", geminiKeyInput.value.trim());
 
-    document.getElementById("scanBtn").onclick = () => {
+    function openScanCard(inputEl) {
       document.getElementById("scanCard").style.display = "block";
-      photoInput.click();
-    };
-    document.getElementById("pickPhotoAgainBtn").onclick = () => photoInput.click();
-    document.getElementById("closeScanBtn").onclick = () => {
-      document.getElementById("scanCard").style.display = "none";
-    };
-    photoInput.onchange = (e) => {
+      inputEl.click();
+    }
+
+    function handlePhotoFile(e) {
       const file = e.target.files?.[0];
       if (!file) return;
       const reader = new FileReader();
@@ -784,9 +785,21 @@
         const img = document.getElementById("scanPreview");
         img.src = uploadedDataUrl;
         img.style.display = "block";
-        document.getElementById("ocrStatus").textContent = "Photo ready. Click Transcribe Photo.";
+        document.getElementById("ocrStatus").textContent = `Loaded "${file.name}". Click Transcribe Photo.`;
       };
       reader.readAsDataURL(file);
+      e.target.value = "";
+    }
+
+    document.getElementById("takePhotoBtn").onclick = () => openScanCard(cameraInput);
+    document.getElementById("uploadGalleryBtn").onclick = () => openScanCard(galleryInput);
+    document.getElementById("retakeCameraBtn").onclick = () => openScanCard(cameraInput);
+    document.getElementById("pickGalleryBtn").onclick = () => openScanCard(galleryInput);
+    cameraInput.onchange = handlePhotoFile;
+    galleryInput.onchange = handlePhotoFile;
+
+    document.getElementById("closeScanBtn").onclick = () => {
+      document.getElementById("scanCard").style.display = "none";
     };
     document.getElementById("demoFlagsBtn").onclick = () => {
       const ta = document.getElementById("listInput");
@@ -800,23 +813,55 @@
       if (!key) { status.textContent = "Add a Gemini API key above (or use Sample Flags / type manually)."; return; }
       const match = uploadedDataUrl.match(/^data:(image\/[a-zA-Z0-9+.-]+);base64,(.+)$/);
       if (!match) { status.textContent = "Unsupported image encoding."; return; }
+
       status.textContent = "Transcribing handwriting…";
       try {
-        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`, {
+        const imgEl = document.getElementById("scanPreview");
+        let mimeType = match[1];
+        let base64Data = match[2];
+        if (imgEl.naturalWidth > 1600 || imgEl.naturalHeight > 1600) {
+          const scale = 1600 / Math.max(imgEl.naturalWidth, imgEl.naturalHeight);
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.round(imgEl.naturalWidth * scale);
+          canvas.height = Math.round(imgEl.naturalHeight * scale);
+          canvas.getContext("2d").drawImage(imgEl, 0, 0, canvas.width, canvas.height);
+          const resized = canvas.toDataURL("image/jpeg", 0.85);
+          mimeType = "image/jpeg";
+          base64Data = resized.split(",")[1];
+        }
+
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`;
+        const res = await fetch(endpoint, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
+            generationConfig: { thinkingConfig: { thinkingBudget: 0 } },
             contents: [{
               parts: [
                 { text: "Transcribe this handwritten grocery list one item per line with quantities if present. If a word is unclear, write ?guess1/guess2?. Plain text only." },
-                { inline_data: { mime_type: match[1], data: match[2] } }
+                { inline_data: { mime_type: mimeType, data: base64Data } }
               ]
             }]
           })
         });
+
         const data = await res.json();
-        const text = data?.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("\n").trim();
-        if (!text) throw new Error("Empty transcription");
+        if (!res.ok) {
+          throw new Error(data?.error?.message || `HTTP ${res.status}`);
+        }
+
+        const parts = data?.candidates?.[0]?.content?.parts || [];
+        const text = parts
+          .filter(p => !p.thought && typeof p.text === "string")
+          .map(p => p.text)
+          .join("\n")
+          .trim();
+
+        if (!text) {
+          const finishReason = data?.candidates?.[0]?.finishReason || "unknown";
+          throw new Error(`No text returned (finishReason: ${finishReason})`);
+        }
+
         document.getElementById("listInput").value = text;
         status.textContent = "Transcription loaded into list.";
         renderAll();
