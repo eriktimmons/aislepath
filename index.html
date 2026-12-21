@@ -16,6 +16,7 @@
       --warn: #f59e0b;
       --danger: #ef4444;
       --border: #334155;
+      --dock-space: 0px;
     }
     * { box-sizing: border-box; }
     body {
@@ -114,10 +115,13 @@
       display: grid;
       grid-template-columns: 390px 1fr;
       gap: 14px;
-      padding: 14px 16px 130px;
+      padding: 14px 16px 32px;
     }
     .shopping-mode .sidebar { display: none; }
-    .shopping-mode .main-grid { grid-template-columns: 1fr; }
+    .shopping-mode .main-grid {
+      grid-template-columns: 1fr;
+      padding-bottom: calc(var(--dock-space) + 28px);
+    }
     @media (max-width: 900px) {
       .main-grid { grid-template-columns: 1fr; }
     }
@@ -197,6 +201,7 @@
       justify-content: space-between;
     }
     .cell.has-items { border-color: var(--accent-2); background: #052e16; }
+    .shopping-mode .cell.has-items { scroll-margin-bottom: calc(var(--dock-space) + 16px); }
     .cell .stop-num {
       position: absolute;
       top: 4px;
@@ -234,12 +239,14 @@
       left: 0; right: 0; bottom: 0;
       background: #020617;
       border-top: 2px solid var(--accent);
-      padding: 12px 16px;
+      padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
       z-index: 30;
-      max-height: 48vh;
+      max-height: 36vh;
       overflow-y: auto;
     }
     .shopping-mode .shopping-dock { display: block; }
+    .shopping-dock.collapsed { max-height: none; overflow: visible; }
+    .shopping-dock.collapsed #dockItems { display: none; }
     .dock-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
     .big-check {
       display: flex; align-items: center; gap: 10px;
@@ -341,7 +348,8 @@
         <strong id="dockStopTitle">Stop 1</strong>
         <div id="dockStopSub" class="item-sub"></div>
       </div>
-      <div style="display:flex; gap:8px;">
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button id="collapseDockBtn">Hide Items</button>
         <button id="prevStopBtn">← Prev</button>
         <button id="nextStopBtn" class="primary">Next Stop →</button>
       </div>
@@ -361,7 +369,8 @@
           "milk": { price: 3.29, unit: "gal", type: "staple" },
           "butter": { price: 3.49, unit: "lb", type: "staple" },
           "folgers coffee": { price: 14.96, unit: "ea", type: "weekly_ad" },
-          "bananas": { price: 0.59, unit: "lb", type: "staple" }
+          "bananas": { price: 0.59, unit: "lb", type: "staple" },
+          "blackberry": { price: 2.99, unit: "6oz", type: "staple" }
         }},
         hyvee: { label: "Hy-Vee", address: "640 Lincoln Way", hours: [0,1,2,3,4,5,6], open: "6a–11p", prices: {
           "ground beef": { price: 2.99, unit: "lb", type: "weekly_ad" },
@@ -369,7 +378,8 @@
           "green beans": { price: 0.49, unit: "can", type: "weekly_ad" },
           "white bread": { price: 2.29, unit: "loaf", type: "weekly_ad" },
           "milk": { price: 3.49, unit: "gal", type: "staple" },
-          "eggs": { price: 3.19, unit: "dz", type: "staple" }
+          "eggs": { price: 3.19, unit: "dz", type: "staple" },
+          "blackberry": { price: 2.99, unit: "6oz", type: "staple" }
         }},
         aldi: { label: "ALDI", address: "108 S 5th St", hours: [0,1,2,3,4,5,6], open: "8:30a–8p", prices: {
           "butter": { price: 1.99, unit: "lb", type: "weekly_ad" },
@@ -377,22 +387,25 @@
           "eggs": { price: 2.49, unit: "dz", type: "staple" },
           "milk": { price: 2.98, unit: "gal", type: "staple" },
           "bananas": { price: 0.49, unit: "lb", type: "staple" },
-          "ground beef": { price: 3.79, unit: "lb", type: "staple" }
+          "ground beef": { price: 3.79, unit: "lb", type: "staple" },
+          "blackberry": { price: 2.79, unit: "6oz", type: "staple" }
         }},
         north_walmart: { label: "North Walmart", address: "3105 Grand Ave", hours: [0,1,2,3,4,5,6], open: "6a–11p", prices: {
           "milk": { price: 2.98, unit: "gal", type: "staple" }, "eggs": { price: 2.64, unit: "dz", type: "staple" },
           "bananas": { price: 0.50, unit: "lb", type: "staple" }, "ground beef": { price: 3.84, unit: "lb", type: "staple" },
-          "butter": { price: 2.98, unit: "lb", type: "staple" }, "white bread": { price: 1.48, unit: "loaf", type: "staple" }
+          "butter": { price: 2.98, unit: "lb", type: "staple" }, "white bread": { price: 1.48, unit: "loaf", type: "staple" },
+          "blackberry": { price: 2.64, unit: "6oz", type: "staple" }
         }},
         south_walmart: { label: "South Walmart", address: "534 S Duff Ave", hours: [0,1,2,3,4,5,6], open: "6a–11p", prices: {
           "milk": { price: 2.98, unit: "gal", type: "staple" }, "eggs": { price: 2.64, unit: "dz", type: "staple" },
           "bananas": { price: 0.50, unit: "lb", type: "staple" }, "ground beef": { price: 3.84, unit: "lb", type: "staple" },
-          "butter": { price: 2.98, unit: "lb", type: "staple" }, "white bread": { price: 1.48, unit: "loaf", type: "staple" }
+          "butter": { price: 2.98, unit: "lb", type: "staple" }, "white bread": { price: 1.48, unit: "loaf", type: "staple" },
+          "blackberry": { price: 2.64, unit: "6oz", type: "staple" }
         }},
         target: { label: "Ames Target", address: "320 S Duff Ave", hours: [0,1,2,3,4,5,6], open: "8a–10p", prices: {
           "milk": { price: 3.19, unit: "gal", type: "staple" }, "eggs": { price: 2.89, unit: "dz", type: "staple" },
           "bananas": { price: 0.25, unit: "ea", type: "staple" }, "butter": { price: 3.19, unit: "lb", type: "staple" },
-          "white bread": { price: 1.99, unit: "loaf", type: "staple" }
+          "white bread": { price: 1.99, unit: "loaf", type: "staple" }, "blackberry": { price: 2.99, unit: "6oz", type: "staple" }
         }}
       }
     };
@@ -404,7 +417,7 @@
         if (r < rows && c < cols) cells[r * cols + c] = { zone, keywords, cold };
       };
       set(0, 0, "Entrance", []);
-      set(0, 1, "Produce", ["banana", "apple", "orange", "potato", "produce"]);
+      set(0, 1, "Produce", ["banana", "blackberry", "apple", "orange", "potato", "produce"]);
       set(0, 2, "Bakery / Bread", ["bread", "loaf", "bakery"]);
       set(1, 1, "Canned & Soups", ["corn", "green beans", "soup", "broth", "condensed milk"]);
       set(1, 2, "Baking & Spices", ["sumac", "flour", "spice", "baking", "tarragon", "oregano"]);
@@ -421,6 +434,7 @@
     let currentStopIdx = 0;
     let wakeLock = null;
     let uploadedDataUrl = "";
+    let dockCollapsed = false;
     let layouts = JSON.parse(localStorage.getItem("aislepath_layouts_v2") || "null") || {
       fareway: DEFAULT_GRID(4, 4, [3, 2]),
       hyvee: DEFAULT_GRID(5, 5, [4, 3]),
@@ -439,8 +453,42 @@
       "1 lb butter",
       "1/2 lb sumac [GF]",
       "1 loaf white bread",
-      "1 dz eggs"
+      "1 dz eggs",
+      "1 blackberries"
     ].join("\n");
+
+    function normalizeItemKey(rawName) {
+      let s = String(rawName || "")
+        .toLowerCase()
+        .replace(/[^a-z0-9\s]/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+
+      const compoundMap = {
+        "black berries": "blackberry",
+        "blackberries": "blackberry",
+        "blue berries": "blueberry",
+        "blueberries": "blueberry",
+        "straw berries": "strawberry",
+        "strawberries": "strawberry",
+        "rasp berries": "raspberry",
+        "raspberries": "raspberry",
+        "cherry tomatoes": "cherry tomato",
+        "green onions": "green onion",
+        "loaves": "loaf"
+      };
+      if (compoundMap[s]) return compoundMap[s];
+
+      if (s.endsWith("ies") && s.length > 4) {
+        s = s.slice(0, -3) + "y";
+      } else if (/(ches|shes|xes|zes|oes)$/.test(s)) {
+        s = s.slice(0, -2);
+      } else if (s.endsWith("s") && !s.endsWith("ss") && s.length > 3) {
+        s = s.slice(0, -1);
+      }
+
+      return compoundMap[s] || s;
+    }
 
     function parseLine(rawLine) {
       const line = rawLine.trim();
@@ -460,15 +508,19 @@
         unit = (qMatch[2] || "ea").toLowerCase();
         name = qMatch[3].trim();
       }
-      return { raw: line, name, qty, unit, tags: tagMatches, key: name.toLowerCase() };
+      const key = normalizeItemKey(name);
+      return { raw: line, name, qty, unit, tags: tagMatches, key };
     }
 
     function getUnitPrice(storeKey, itemKey) {
-      const ov = overrides[`${storeKey}:${itemKey}`];
+      const normKey = normalizeItemKey(itemKey);
+      const ov = overrides[`${storeKey}:${normKey}`] ?? overrides[`${storeKey}:${itemKey}`];
       if (typeof ov === "number") return { price: ov, type: "actual" };
       const storePrices = priceData.stores?.[storeKey]?.prices || {};
-      if (storePrices[itemKey]) return storePrices[itemKey];
-      const found = Object.entries(storePrices).find(([k]) => itemKey.includes(k) || k.includes(itemKey));
+      const entries = Object.entries(storePrices).map(([k, v]) => [normalizeItemKey(k), v]);
+      const exact = entries.find(([k]) => k === normKey);
+      if (exact) return exact[1];
+      const found = entries.find(([k]) => normKey.includes(k) || k.includes(normKey));
       return found ? found[1] : null;
     }
 
@@ -502,8 +554,12 @@
     }
 
     function findCellForItem(layout, itemKey) {
+      const normKey = normalizeItemKey(itemKey);
       const idx = layout.cells.findIndex(c =>
-        (c.keywords || []).some(kw => itemKey.includes(kw.toLowerCase()) || kw.toLowerCase().includes(itemKey))
+        (c.keywords || []).some(kw => {
+          const nk = normalizeItemKey(kw);
+          return normKey.includes(nk) || nk.includes(normKey);
+        })
       );
       if (idx !== -1) return idx;
       const fallback = layout.cells.findIndex(c => c.zone && !["Entrance", "Checkout"].includes(c.zone));
@@ -552,6 +608,16 @@
           bar.appendChild(btn);
         });
       });
+    }
+
+    function syncDockSpace() {
+      const dockEl = document.querySelector(".shopping-dock");
+      if (!document.body.classList.contains("shopping-mode")) {
+        document.documentElement.style.setProperty("--dock-space", "0px");
+        return;
+      }
+      const h = dockEl.getBoundingClientRect().height || 0;
+      document.documentElement.style.setProperty("--dock-space", `${Math.ceil(h)}px`);
     }
 
     function renderAll() {
@@ -735,6 +801,7 @@
       }
 
       drawSvgRoute(layout, stops);
+      syncDockSpace();
     }
 
     function drawSvgRoute(layout, stops) {
@@ -846,9 +913,7 @@
         });
 
         const data = await res.json();
-        if (!res.ok) {
-          throw new Error(data?.error?.message || `HTTP ${res.status}`);
-        }
+        if (!res.ok) throw new Error(data?.error?.message || `HTTP ${res.status}`);
 
         const parts = data?.candidates?.[0]?.content?.parts || [];
         const text = parts
@@ -871,6 +936,17 @@
     };
 
     // Other Controls
+    const dockEl = document.querySelector(".shopping-dock");
+    const collapseDockBtn = document.getElementById("collapseDockBtn");
+    collapseDockBtn.onclick = () => {
+      dockCollapsed = !dockCollapsed;
+      dockEl.classList.toggle("collapsed", dockCollapsed);
+      collapseDockBtn.textContent = dockCollapsed ? "Show Items" : "Hide Items";
+      syncDockSpace();
+    };
+    new ResizeObserver(syncDockSpace).observe(dockEl);
+    window.addEventListener("resize", syncDockSpace);
+
     document.getElementById("toggleEditBtn").onclick = () => {
       isEditing = !isEditing;
       document.body.classList.toggle("editing", isEditing);
