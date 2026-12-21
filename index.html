@@ -38,7 +38,7 @@
       top: 0;
       z-index: 20;
     }
-    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
     .brand h1 { font-size: 1.05rem; margin: 0; }
     .pill {
       font-size: 0.72rem;
@@ -49,6 +49,7 @@
       background: var(--panel);
     }
     .pill.live { color: #86efac; border-color: #166534; background: #052e16; }
+    .pill.warn { color: #fde68a; border-color: #d97706; background: #451a03; }
     .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
     button, select, input, textarea {
       font: inherit;
@@ -75,7 +76,7 @@
     .store-tab {
       text-align: left;
       padding: 10px 12px;
-      min-height: 86px;
+      min-height: 90px;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
@@ -92,7 +93,7 @@
     .store-name { font-weight: 700; font-size: 0.9rem; }
     .status-open { font-size: 0.68rem; color: #86efac; }
     .status-closed { font-size: 0.68rem; color: #fca5a5; }
-    .store-price { font-size: 1.05rem; font-weight: 800; color: #7dd3fc; margin-top: 4px; }
+    .store-price { font-size: 1.08rem; font-weight: 800; color: #7dd3fc; margin-top: 4px; }
     .store-meta { font-size: 0.72rem; color: var(--muted); display: flex; justify-content: space-between; gap: 6px; }
 
     .banner {
@@ -111,9 +112,9 @@
 
     .main-grid {
       display: grid;
-      grid-template-columns: 380px 1fr;
+      grid-template-columns: 390px 1fr;
       gap: 14px;
-      padding: 14px 16px 120px;
+      padding: 14px 16px 130px;
     }
     .shopping-mode .sidebar { display: none; }
     .shopping-mode .main-grid { grid-template-columns: 1fr; }
@@ -129,7 +130,22 @@
       margin-bottom: 12px;
     }
     .card h2, .card h3 { margin: 0 0 8px; font-size: 0.95rem; }
-    textarea { width: 100%; min-height: 110px; resize: vertical; }
+    textarea { width: 100%; min-height: 120px; resize: vertical; }
+
+    .flag-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .flag-chip {
+      background: #451a03;
+      border: 1px solid #f59e0b;
+      color: #fde68a;
+      font-size: 0.74rem;
+      padding: 4px 8px;
+      border-radius: 999px;
+    }
 
     .item-row {
       display: grid;
@@ -146,7 +162,7 @@
     .item-row.checked .item-title { text-decoration: line-through; color: var(--muted); }
     .item-title { font-weight: 600; font-size: 0.88rem; }
     .item-sub { font-size: 0.74rem; color: var(--muted); }
-    .item-price { text-align: right; font-size: 0.84rem; min-width: 78px; }
+    .item-price { text-align: right; font-size: 0.84rem; min-width: 82px; }
     .item-price strong { display: block; color: #86efac; }
     .cheaper-tag { color: #fde047; font-size: 0.68rem; }
     .tag-badge {
@@ -169,7 +185,7 @@
       min-width: 520px;
     }
     .cell {
-      min-height: 76px;
+      min-height: 78px;
       border-radius: 8px;
       border: 1px solid var(--border);
       background: var(--panel-2);
@@ -220,6 +236,8 @@
       border-top: 2px solid var(--accent);
       padding: 12px 16px;
       z-index: 30;
+      max-height: 48vh;
+      overflow-y: auto;
     }
     .shopping-mode .shopping-dock { display: block; }
     .dock-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
@@ -237,9 +255,11 @@
     <div class="brand">
       <h1>AislePath</h1>
       <span id="priceSourcePill" class="pill">Loading prices.json…</span>
-      <span id="cartWarningPill" class="pill" style="display:none;"></span>
+      <span id="cartWarningPill" class="pill warn" style="display:none;"></span>
     </div>
     <div class="controls">
+      <button id="scanBtn">Scan / Upload List</button>
+      <input id="photoInput" type="file" accept="image/*" capture="environment" style="display:none;" />
       <button id="toggleShoppingBtn" class="primary">Shopping Mode</button>
       <button id="toggleEditBtn">Edit Map</button>
       <label class="pill" style="cursor:pointer;">
@@ -259,9 +279,25 @@
 
   <div class="main-grid">
     <aside class="sidebar">
+      <div id="scanCard" class="card" style="display:none;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+          <h3 style="margin:0;">Handwritten List Photo</h3>
+          <button id="closeScanBtn" style="padding:2px 8px; font-size:0.75rem;">Hide</button>
+        </div>
+        <img id="scanPreview" alt="Uploaded grocery list" style="width:100%; max-height:220px; object-fit:contain; border-radius:8px; display:none; margin-bottom:8px; background:#020617;" />
+        <input id="geminiKeyInput" type="password" placeholder="Optional Gemini API key (saved in browser)" style="width:100%; margin-bottom:8px;" />
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button id="ocrBtn" class="primary">Transcribe Photo</button>
+          <button id="pickPhotoAgainBtn">Choose Photo</button>
+          <button id="demoFlagsBtn">Sample Flags</button>
+        </div>
+        <div id="ocrStatus" class="item-sub" style="margin-top:6px;"></div>
+      </div>
+
       <div class="card">
-        <h2>Grocery List (with Quantities & Tags)</h2>
-        <textarea id="listInput" placeholder="e.g. 2 lb ground beef [Exact brand]&#10;1 gal milk [Store brand OK]&#10;3x canned corn&#10;1/2 lb sumac [GF]"></textarea>
+        <h2>Grocery List (Quantities, Tags & Flags)</h2>
+        <textarea id="listInput" placeholder="e.g. 2 lb ground beef [Exact brand]&#10;1 gal milk [Store brand OK]&#10;3x canned corn&#10;1/2 lb sumac [GF]&#10;?tarragon/oregano?"></textarea>
+        <div id="flagBar" class="flag-bar"></div>
         <div style="display:flex; gap:8px; margin-top:8px; flex-wrap:wrap;">
           <button id="routeBtn" class="primary">Route List</button>
           <select id="sortSelect">
@@ -359,9 +395,7 @@
 
     const STORE_KEYS = ["fareway", "hyvee", "aldi", "north_walmart", "south_walmart", "target"];
     const DEFAULT_GRID = (rows, cols, coldPos) => {
-      const cells = Array.from({ length: rows * cols }, (_, i) => ({
-        zone: "", keywords: [], cold: false
-      }));
+      const cells = Array.from({ length: rows * cols }, () => ({ zone: "", keywords: [], cold: false }));
       const set = (r, c, zone, keywords, cold = false) => {
         if (r < rows && c < cols) cells[r * cols + c] = { zone, keywords, cold };
       };
@@ -369,7 +403,7 @@
       set(0, 1, "Produce", ["banana", "apple", "orange", "potato", "produce"]);
       set(0, 2, "Bakery / Bread", ["bread", "loaf", "bakery"]);
       set(1, 1, "Canned & Soups", ["corn", "green beans", "soup", "broth", "condensed milk"]);
-      set(1, 2, "Baking & Spices", ["sumac", "flour", "spice", "baking"]);
+      set(1, 2, "Baking & Spices", ["sumac", "flour", "spice", "baking", "tarragon", "oregano"]);
       set(2, 1, "Coffee & Snacks", ["coffee", "folgers", "crackers", "snack"]);
       set(2, 2, "Meat Counter", ["ground beef", "chicken breast", "meat", "beef"], true);
       set(coldPos[0], coldPos[1], "Dairy & Frozen", ["milk", "eggs", "butter", "frozen", "ice cream"], true);
@@ -382,6 +416,7 @@
     let isEditing = false;
     let currentStopIdx = 0;
     let wakeLock = null;
+    let uploadedDataUrl = "";
     let layouts = JSON.parse(localStorage.getItem("aislepath_layouts_v2") || "null") || {
       fareway: DEFAULT_GRID(4, 4, [3, 2]),
       hyvee: DEFAULT_GRID(5, 5, [4, 3]),
@@ -391,7 +426,7 @@
       target: DEFAULT_GRID(4, 5, [3, 4])
     };
     let overrides = JSON.parse(localStorage.getItem("aislepath_price_overrides_v1") || "{}");
-    let itemStates = {}; // key -> { checked, pantry }
+    let itemStates = {};
 
     const SAMPLE_LIST = [
       "2 lb ground beef [Exact brand]",
@@ -494,23 +529,42 @@
       return stops;
     }
 
-    function renderAll() {
-      const rawLines = document.getElementById("listInput").value.split("\n");
-      const parsed = rawLines.map(parseLine).filter(Boolean);
-      const now = new Date();
-      const day = now.getDay();
+    function renderConfidenceFlags(rawText) {
+      const bar = document.getElementById("flagBar");
+      bar.innerHTML = "";
+      const matches = [...rawText.matchAll(/\?([^?\n]+)\?/g)];
+      matches.forEach(m => {
+        const full = m[0];
+        const options = m[1].split("/").map(s => s.trim()).filter(Boolean);
+        options.forEach(opt => {
+          const btn = document.createElement("button");
+          btn.className = "flag-chip";
+          btn.textContent = `Use "${opt}"`;
+          btn.onclick = () => {
+            const ta = document.getElementById("listInput");
+            ta.value = ta.value.replace(full, opt);
+            renderAll();
+          };
+          bar.appendChild(btn);
+        });
+      });
+    }
 
-      // Store Tabs
+    function renderAll() {
+      const rawText = document.getElementById("listInput").value;
+      renderConfidenceFlags(rawText);
+      const parsed = rawText.split("\n").map(parseLine).filter(Boolean);
+      const day = new Date().getDay();
+
       const tabsEl = document.getElementById("storeTabs");
       tabsEl.innerHTML = "";
       let bestSingle = { key: null, total: Infinity }, splitTotal = 0, splitStores = new Set();
-
       const baskets = {};
+
       for (const sk of STORE_KEYS) {
         const b = computeBasket(sk, parsed);
         baskets[sk] = b;
         if (b.matched > 0 && b.total < bestSingle.total) bestSingle = { key: sk, total: b.total };
-
         const meta = FALLBACK_PRICES.stores[sk];
         const isOpen = meta.hours.includes(day);
         const btn = document.createElement("button");
@@ -530,7 +584,6 @@
         tabsEl.appendChild(btn);
       }
 
-      // Split-trip math
       for (const item of parsed) {
         const st = itemStates[item.key] || { pantry: false };
         if (st.pantry) continue;
@@ -555,16 +608,12 @@
       if (activeBasket.heavyScore >= 4) {
         warnPill.style.display = "inline-block";
         warnPill.textContent = "Full Cart / Heavy Load";
-        warnPill.style.borderColor = "#f59e0b";
-        warnPill.style.color = "#fde68a";
       } else {
         warnPill.style.display = "none";
       }
 
-      // Route & Grid
       const layout = layouts[activeStore];
-      const coldLast = document.getElementById("coldLastToggle").checked;
-      const stops = buildRoute(layout, activeBasket.perItem, coldLast);
+      const stops = buildRoute(layout, activeBasket.perItem, document.getElementById("coldLastToggle").checked);
       const cellStopMap = new Map();
       stops.forEach((s, i) => cellStopMap.set(s.cellIdx, i + 1));
 
@@ -611,7 +660,6 @@
         gridEl.appendChild(div);
       });
 
-      // Line Items List (with Sort)
       const sortMode = document.getElementById("sortSelect").value;
       const ordered = [...activeBasket.perItem];
       if (sortMode === "qty") ordered.sort((a, b) => b.qty - a.qty);
@@ -660,7 +708,6 @@
         itemsEl.appendChild(row);
       });
 
-      // Shopping Mode Dock
       currentStopIdx = Math.min(currentStopIdx, Math.max(0, stops.length - 1));
       const curStop = stops[currentStopIdx];
       const dockItems = document.getElementById("dockItems");
@@ -714,7 +761,71 @@
       renderAll();
     }
 
-    // Events
+    // Photo / Scan Events
+    const photoInput = document.getElementById("photoInput");
+    const geminiKeyInput = document.getElementById("geminiKeyInput");
+    geminiKeyInput.value = localStorage.getItem("aislepath_gemini_key") || "";
+    geminiKeyInput.onchange = () => localStorage.setItem("aislepath_gemini_key", geminiKeyInput.value.trim());
+
+    document.getElementById("scanBtn").onclick = () => {
+      document.getElementById("scanCard").style.display = "block";
+      photoInput.click();
+    };
+    document.getElementById("pickPhotoAgainBtn").onclick = () => photoInput.click();
+    document.getElementById("closeScanBtn").onclick = () => {
+      document.getElementById("scanCard").style.display = "none";
+    };
+    photoInput.onchange = (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        uploadedDataUrl = String(reader.result || "");
+        const img = document.getElementById("scanPreview");
+        img.src = uploadedDataUrl;
+        img.style.display = "block";
+        document.getElementById("ocrStatus").textContent = "Photo ready. Click Transcribe Photo.";
+      };
+      reader.readAsDataURL(file);
+    };
+    document.getElementById("demoFlagsBtn").onclick = () => {
+      const ta = document.getElementById("listInput");
+      ta.value = `${ta.value.trim()}\n1 tsp ?tarragon/oregano?\n1 box ?rice paper/spring roll wraps?`.trim();
+      renderAll();
+    };
+    document.getElementById("ocrBtn").onclick = async () => {
+      const status = document.getElementById("ocrStatus");
+      const key = geminiKeyInput.value.trim();
+      if (!uploadedDataUrl) { status.textContent = "Pick or take a photo first."; return; }
+      if (!key) { status.textContent = "Add a Gemini API key above (or use Sample Flags / type manually)."; return; }
+      const match = uploadedDataUrl.match(/^data:(image\/[a-zA-Z0-9+.-]+);base64,(.+)$/);
+      if (!match) { status.textContent = "Unsupported image encoding."; return; }
+      status.textContent = "Transcribing handwriting…";
+      try {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{
+              parts: [
+                { text: "Transcribe this handwritten grocery list one item per line with quantities if present. If a word is unclear, write ?guess1/guess2?. Plain text only." },
+                { inline_data: { mime_type: match[1], data: match[2] } }
+              ]
+            }]
+          })
+        });
+        const data = await res.json();
+        const text = data?.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("\n").trim();
+        if (!text) throw new Error("Empty transcription");
+        document.getElementById("listInput").value = text;
+        status.textContent = "Transcription loaded into list.";
+        renderAll();
+      } catch (err) {
+        status.textContent = `Transcription failed: ${err.message}`;
+      }
+    };
+
+    // Other Controls
     document.getElementById("toggleEditBtn").onclick = () => {
       isEditing = !isEditing;
       document.body.classList.toggle("editing", isEditing);
