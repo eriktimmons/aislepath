@@ -1,0 +1,1633 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>AislePath — Ames Visual Grocery Router</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .tap-clean {
+      touch-action: manipulation;
+    }
+    @keyframes dashFlow {
+      to {
+        stroke-dashoffset: -28;
+      }
+    }
+    .route-path-animated {
+      stroke-dasharray: 8 6;
+      animation: dashFlow 1.15s linear infinite;
+    }
+    .stop-pulse {
+      transform-origin: center;
+      transition: transform 0.18s ease;
+    }
+    .stop-pulse:hover {
+      transform: scale(1.08);
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col">
+
+  <!-- Top App Header -->
+  <header class="bg-slate-900 text-white sticky top-0 z-30 shadow-md">
+    <div class="max-w-7xl mx-auto px-3 sm:px-5 py-2.5 flex flex-col gap-2.5">
+      <!-- Row 1: Brand + Prices Feed Status + Core Mode Switcher + Quick Actions -->
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-cyan-400 flex items-center justify-center shadow-inner shrink-0">
+            <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
+            </svg>
+          </div>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h1 class="text-base sm:text-lg font-extrabold tracking-tight leading-none">AislePath</h1>
+              <span class="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-indigo-500/30 text-indigo-200 border border-indigo-400/30">Ames, IA</span>
+              <span id="priceFeedBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-200 border border-amber-400/30">Loading prices…</span>
+            </div>
+            <p class="text-[11px] text-slate-400 leading-tight mt-0.5">Visual Grocery Router &amp; Weekly Price Comparison</p>
+          </div>
+        </div>
+
+        <!-- Mode & Action Pills -->
+        <div class="flex flex-wrap items-center gap-1.5">
+          <div class="inline-flex bg-slate-800 p-0.5 rounded-xl border border-slate-700" role="group" aria-label="App Mode">
+            <button id="modePlanningBtn" onclick="setAppMode('planning')" class="tap-clean px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition bg-indigo-600 text-white shadow">
+              Plan
+            </button>
+            <button id="modeShoppingBtn" onclick="setAppMode('shopping')" class="tap-clean px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition text-slate-300 hover:text-white">
+              Shop Mode
+            </button>
+          </div>
+
+          <button id="wakeLockBtn" onclick="toggleWakeLock()" class="tap-clean px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition flex items-center gap-1" title="Keep screen awake while shopping">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+            </svg>
+            <span id="wakeLockLabel" class="hidden sm:inline">Awake Off</span>
+          </button>
+
+          <button onclick="openScanModal()" class="tap-clean px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition flex items-center gap-1 shadow-sm" title="Scan handwritten list photo">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+            </svg>
+            <span>Scan</span>
+          </button>
+
+          <button onclick="shareCurrentList()" class="tap-clean px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition flex items-center gap-1" title="Copy shareable link for family">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
+            </svg>
+            <span class="hidden sm:inline">Share</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Row 2: TALLER Card-Like 6 Ames Store Tabs with Live Hours, Basket Total & Weekly Ad Badge -->
+      <nav id="storeTabsNav" class="flex items-stretch gap-2 overflow-x-auto no-scrollbar pb-1" aria-label="Ames Store Selector">
+        <!-- Populated dynamically by renderStoreTabs() -->
+      </nav>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-5 py-3 sm:py-4 flex flex-col gap-3 sm:gap-4">
+
+    <!-- Best Store / Split-Trip Comparison Banner -->
+    <section id="dealSummaryBanner" class="bg-gradient-to-r from-indigo-50 via-white to-emerald-50 border border-indigo-200/80 rounded-2xl p-3 sm:p-3.5 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-2.5">
+      <div class="flex items-start gap-2.5">
+        <div class="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0 mt-0.5">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
+          </svg>
+        </div>
+        <div id="dealSummaryText" class="text-xs sm:text-sm text-slate-700 leading-snug">
+          Comparing basket totals across Ames stores…
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+        <button onclick="openDealsModal()" class="tap-clean px-3 py-1.5 rounded-xl text-xs font-bold bg-white hover:bg-emerald-50 text-emerald-700 border border-emerald-200 shadow-sm transition">
+          Manage Store Prices
+        </button>
+      </div>
+    </section>
+
+    <!-- Primary Content Grid -->
+    <div id="workspaceGrid" class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+
+      <!-- Left Column: Visual Floor Plan & Route -->
+      <section id="mapColumn" class="lg:col-span-8 flex flex-col gap-3">
+        <!-- Map Toolbar -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <h2 id="currentStoreTitle" class="text-sm sm:text-base font-extrabold text-slate-900">Fareway Floor Plan</h2>
+              <span id="currentStoreHoursBadge" class="text-[11px] font-bold px-2 py-0.5 rounded-full"></span>
+            </div>
+            <p id="mapSubtitle" class="text-[11px] text-slate-500 mt-0.5">3619 Stange Rd, Ames, IA • Tap a numbered stop to jump to items.</p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-1.5">
+            <label class="tap-clean inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-sky-50 border border-sky-200 text-sky-800 text-xs font-bold cursor-pointer select-none">
+              <input id="coldLastToggle" type="checkbox" checked onchange="toggleColdLast(this.checked)" class="rounded text-sky-600 focus:ring-sky-500 w-3.5 h-3.5" />
+              <span>Cold Last</span>
+            </label>
+
+            <button id="editLayoutBtn" onclick="toggleEditLayout()" class="tap-clean px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 transition">
+              Edit Layout
+            </button>
+
+            <button id="resetStoreBtn" onclick="resetCurrentStoreLayout()" class="hidden tap-clean px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition">
+              Reset
+            </button>
+          </div>
+        </div>
+
+        <!-- Edit Mode Banner with Dynamic Rows / Cols Resizing -->
+        <div id="editModeBanner" class="hidden px-3.5 py-2.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-950 text-xs flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between shadow-sm">
+          <div class="flex items-center gap-2">
+            <svg class="w-4 h-4 text-amber-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+            </svg>
+            <span><strong>Edit Mode:</strong> Tap any cell to edit, add, or delete (<span class="text-rose-600 font-bold">×</span>). Auto-saves per store.</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <div class="flex items-center gap-1 bg-white border border-amber-300 rounded-xl px-1.5 py-1">
+              <span class="text-[11px] font-bold text-slate-600 px-1">Rows</span>
+              <button type="button" onclick="resizeGrid(-1, 0)" class="w-6 h-6 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-900 font-extrabold text-xs" title="Remove row">−</button>
+              <span id="gridRowsCount" class="w-5 text-center text-xs font-extrabold text-slate-900">5</span>
+              <button type="button" onclick="resizeGrid(1, 0)" class="w-6 h-6 rounded-lg bg-indigo-100 hover:bg-indigo-200 text-indigo-800 font-extrabold text-xs" title="Add row">+</button>
+            </div>
+            <div class="flex items-center gap-1 bg-white border border-amber-300 rounded-xl px-1.5 py-1">
+              <span class="text-[11px] font-bold text-slate-600 px-1">Cols</span>
+              <button type="button" onclick="resizeGrid(0, -1)" class="w-6 h-6 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-900 font-extrabold text-xs" title="Remove column">−</button>
+              <span id="gridColsCount" class="w-5 text-center text-xs font-extrabold text-slate-900">6</span>
+              <button type="button" onclick="resizeGrid(0, 1)" class="w-6 h-6 rounded-lg bg-indigo-100 hover:bg-indigo-200 text-indigo-800 font-extrabold text-xs" title="Add column">+</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- SVG Floor Plan Card -->
+        <div id="mapCard" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-2 sm:p-3 overflow-hidden">
+          <div id="mapContainer" class="w-full overflow-x-auto">
+            <!-- SVG Map rendered dynamically -->
+          </div>
+          <div class="mt-2.5 pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 px-1">
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-emerald-100 border border-emerald-400"></span>Produce</span>
+              <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-amber-100 border border-amber-400"></span>Bakery/Deli</span>
+              <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-rose-100 border border-rose-400"></span>Meat</span>
+              <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-sky-100 border border-sky-400"></span>Dairy/Frozen</span>
+              <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-indigo-50 border border-indigo-300"></span>Center Aisle</span>
+              <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-violet-100 border border-violet-400"></span>Pharmacy/Gen</span>
+            </div>
+            <div id="routeStatsPill" class="font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-full border border-indigo-200">
+              0 stops • 0 items
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Column: List Input & Routed Stops -->
+      <aside id="sidebarColumn" class="lg:col-span-4 flex flex-col gap-3">
+        <!-- Grocery List Input Card -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-3.5">
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <h3 class="text-sm font-extrabold text-slate-900">Grocery List</h3>
+            <div class="flex items-center gap-1.5">
+              <button onclick="openScanModal()" class="tap-clean text-[11px] font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-2 py-1 rounded-lg border border-emerald-200 transition">
+                + Scan Photo
+              </button>
+              <button onclick="loadSampleList()" class="tap-clean text-[11px] font-semibold text-indigo-600 hover:text-indigo-800 px-1.5 py-1">
+                Sample
+              </button>
+            </div>
+          </div>
+          <p class="text-[11px] text-slate-500 mb-2">One item per line. Wrap unsure cursive in <code class="bg-amber-100 text-amber-800 px-1 rounded">?word/alt?</code> to flag it.</p>
+          <textarea
+            id="groceryInput"
+            rows="6"
+            oninput="handleGroceryInputChange()"
+            placeholder="ground beef&#10;milk&#10;eggs&#10;butter&#10;bananas&#10;canned corn"
+            class="w-full rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 p-2.5 text-sm text-slate-800 outline-none transition resize-y"
+          ></textarea>
+          <div class="flex items-center justify-between mt-2 text-[11px] text-slate-500">
+            <span id="parsedCountLabel">0 items parsed</span>
+            <button onclick="clearCheckedItems()" class="font-semibold text-slate-600 hover:text-rose-600 transition">Clear checks</button>
+          </div>
+        </div>
+
+        <!-- Routed Stops List Card -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-3.5">
+          <div class="flex items-center justify-between gap-2 mb-2.5">
+            <h3 class="text-sm font-extrabold text-slate-900">Optimized Walking Order</h3>
+            <span class="text-[11px] font-semibold text-slate-500 store-name-inline">Fareway</span>
+          </div>
+          <div id="stopsListContainer" class="flex flex-col gap-2.5"></div>
+        </div>
+
+        <!-- Unmatched / Niche Items Card -->
+        <div id="unmatchedCard" class="hidden bg-amber-50 border border-amber-200 rounded-2xl p-3.5 shadow-sm">
+          <div class="flex items-center gap-2 mb-1.5">
+            <svg class="w-4 h-4 text-amber-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            <h3 class="text-xs font-extrabold uppercase tracking-wide text-amber-900">Unmapped / Niche Items</h3>
+          </div>
+          <p class="text-[11px] text-amber-800 mb-2">Assign once to permanently remember where these live at <span class="font-bold store-name-inline">Fareway</span>.</p>
+          <div id="unmatchedListContainer" class="flex flex-col gap-2"></div>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <!-- Sticky One-Handed Bottom Card (ONLY in Shopping Mode) -->
+  <div id="shoppingBottomDock" class="hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t-2 border-indigo-500 shadow-[0_-8px_30px_rgba(15,23,42,0.14)] px-3 sm:px-5 py-3">
+    <div class="max-w-3xl mx-auto flex flex-col gap-2.5">
+      <div class="flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <span id="dockStopBadge" class="inline-flex items-center justify-center px-2 py-0.5 rounded-full bg-indigo-600 text-white text-[11px] font-extrabold shrink-0">Stop 1 of 1</span>
+            <h3 id="dockStopName" class="text-sm sm:text-base font-extrabold text-slate-900 truncate">Produce</h3>
+          </div>
+          <p id="dockProgressLabel" class="text-[11px] text-slate-500 mt-0.5">0 of 0 total items picked up</p>
+        </div>
+        <button onclick="setAppMode('planning')" class="tap-clean px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 shrink-0">
+          Exit
+        </button>
+      </div>
+      <div class="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
+        <div id="dockProgressBar" class="h-full bg-gradient-to-r from-indigo-500 to-emerald-500 transition-all duration-300" style="width: 0%"></div>
+      </div>
+
+      <div id="dockItemsContainer" class="flex flex-col gap-1.5 max-h-40 overflow-y-auto pr-1"></div>
+
+      <div class="grid grid-cols-2 gap-2.5 pt-0.5">
+        <button id="dockPrevBtn" onclick="stepShoppingStop(-1)" class="tap-clean py-3 rounded-xl text-sm font-extrabold bg-slate-100 hover:bg-slate-200 text-slate-800 disabled:opacity-40 transition">
+          ← Prev Stop
+        </button>
+        <button id="dockNextBtn" onclick="stepShoppingStop(1)" class="tap-clean py-3 rounded-xl text-sm font-extrabold bg-indigo-600 hover:bg-indigo-700 text-white shadow disabled:opacity-40 transition">
+          Next Stop →
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 1: Edit Store Zone -->
+  <div id="cellEditModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden">
+      <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+        <div>
+          <h3 class="text-sm font-extrabold text-slate-900">Edit Store Zone</h3>
+          <p id="editModalCoord" class="text-[11px] text-slate-500">Row 1, Col 1</p>
+        </div>
+        <button onclick="closeEditModal()" class="text-slate-400 hover:text-slate-700 text-xl font-bold leading-none px-1">&times;</button>
+      </div>
+      <form onsubmit="saveCellEdit(event)" class="p-5 flex flex-col gap-3.5">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Zone / Aisle Label</label>
+          <input id="editCellName" type="text" placeholder="e.g., Aisle 4: Baking & Spices" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Zone Type</label>
+          <select id="editCellType" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:border-indigo-500 outline-none">
+            <option value="produce">Produce</option>
+            <option value="bakery">Bakery</option>
+            <option value="deli">Deli</option>
+            <option value="aisle">Center Aisle</option>
+            <option value="meat">Meat</option>
+            <option value="dairy">Dairy</option>
+            <option value="frozen">Frozen</option>
+            <option value="pharmacy">Pharmacy</option>
+            <option value="general">General / Household</option>
+            <option value="entrance">Entrance</option>
+            <option value="checkout">Checkout</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Category Tags / Keywords (comma separated)</label>
+          <input id="editCellKeywords" type="text" placeholder="flour, sugar, spices, vanilla, baking" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 outline-none" />
+        </div>
+        <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
+          <button id="deleteZoneBtn" type="button" onclick="deleteActiveZone()" class="hidden px-3.5 py-2 rounded-xl text-xs font-bold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition">
+            Delete Zone
+          </button>
+          <div class="flex items-center gap-2 ml-auto">
+            <button type="button" onclick="closeEditModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">Cancel</button>
+            <button type="submit" class="px-4 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow">Save Zone</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 2: Scan Handwritten List -->
+  <div id="scanModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg overflow-hidden">
+      <div class="px-5 py-3.5 bg-emerald-50 border-b border-emerald-200 flex items-center justify-between">
+        <div>
+          <h3 class="text-sm font-extrabold text-emerald-950">Scan Handwritten Grocery List</h3>
+          <p class="text-[11px] text-emerald-700">Snap a photo of cursive chicken-scratch to transcribe &amp; route it.</p>
+        </div>
+        <button onclick="closeScanModal()" class="text-emerald-700 hover:text-emerald-950 text-xl font-bold leading-none px-1">&times;</button>
+      </div>
+      <div class="p-5 flex flex-col gap-3.5">
+        <input id="scanFileInput" type="file" accept="image/*" capture="environment" onchange="handleScanPhotoSelected(event)" class="hidden" />
+        <button onclick="document.getElementById('scanFileInput').click()" class="tap-clean w-full py-6 border-2 border-dashed border-emerald-300 bg-emerald-50/50 hover:bg-emerald-50 rounded-2xl flex flex-col items-center justify-center gap-1.5 text-emerald-800 transition">
+          <svg class="w-8 h-8 text-emerald-600" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+          <span class="text-xs font-extrabold">Tap to Take Photo or Upload List</span>
+          <span class="text-[11px] text-emerald-700">Preview stays local in your browser</span>
+        </button>
+
+        <div id="scanPreviewWrap" class="hidden flex flex-col gap-2">
+          <img id="scanPreviewImg" alt="Uploaded grocery list preview" class="w-full max-h-44 object-contain rounded-xl border border-slate-200 bg-slate-100" />
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[11px] text-slate-500">Photo ready. Click run OCR parse or edit below:</span>
+            <button onclick="simulateOCR()" class="tap-clean px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">
+              Run OCR Parse
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Confirm / Edit Transcribed Items</label>
+          <textarea id="scanTranscriptInput" rows="4" placeholder="Items detected from photo will appear here..." class="w-full rounded-xl border border-slate-300 p-2.5 text-sm outline-none focus:border-emerald-500"></textarea>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-1">
+          <button onclick="closeScanModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">Cancel</button>
+          <button onclick="applyScannedList(false)" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-100 hover:bg-emerald-200 text-emerald-900">Append to List</button>
+          <button onclick="applyScannedList(true)" class="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow">Replace &amp; Route</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: Store Prices & Weekly Ads Editor -->
+  <div id="dealsModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden">
+      <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+        <div>
+          <h3 class="text-sm font-extrabold text-slate-900">Prices &amp; Weekly Ads — <span class="store-name-inline">Fareway</span></h3>
+          <p class="text-[11px] text-slate-500">Add or update local prices (overrides prices.json in this browser).</p>
+        </div>
+        <button onclick="closeDealsModal()" class="text-slate-400 hover:text-slate-700 text-xl font-bold leading-none px-1">&times;</button>
+      </div>
+      <div class="p-5 flex flex-col gap-3">
+        <form onsubmit="addPriceForStore(event)" class="grid grid-cols-12 gap-2">
+          <input id="dealItemInput" type="text" required placeholder="Item (e.g., milk)" class="col-span-5 rounded-xl border border-slate-300 px-2.5 py-2 text-xs outline-none focus:border-emerald-500" />
+          <input id="dealPriceInput" type="number" step="0.01" min="0" required placeholder="2.99" class="col-span-3 rounded-xl border border-slate-300 px-2 py-2 text-xs outline-none focus:border-emerald-500" />
+          <select id="dealTypeInput" class="col-span-4 rounded-xl border border-slate-300 px-2 py-2 text-xs bg-white outline-none focus:border-emerald-500">
+            <option value="weekly_ad">Weekly Ad</option>
+            <option value="staple">Staple</option>
+          </select>
+          <button type="submit" class="col-span-12 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">Save Price to Store</button>
+        </form>
+        <div id="dealsListContainer" class="flex flex-col gap-1.5 max-h-60 overflow-y-auto pt-1"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 4: Niche Item Photo Memory & Assign -->
+  <div id="nicheModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden">
+      <div class="px-5 py-3.5 bg-indigo-50 border-b border-indigo-200 flex items-center justify-between">
+        <div>
+          <h3 class="text-sm font-extrabold text-indigo-950">Remember Niche Item</h3>
+          <p id="nicheModalSubtitle" class="text-[11px] text-indigo-700">Save exact aisle + optional shelf photo.</p>
+        </div>
+        <button onclick="closeNicheModal()" class="text-indigo-700 hover:text-indigo-950 text-xl font-bold leading-none px-1">&times;</button>
+      </div>
+      <div class="p-5 flex flex-col gap-3.5">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Assign to Zone at <span class="store-name-inline">Fareway</span></label>
+          <select id="nicheZoneSelect" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white outline-none focus:border-indigo-500"></select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Optional Package Photo Thumbnail</label>
+          <input id="nichePhotoInput" type="file" accept="image/*" capture="environment" onchange="handleNichePhotoUpload(event)" class="text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-indigo-100 file:text-indigo-700 hover:file:bg-indigo-200" />
+          <div id="nichePhotoPreviewWrap" class="hidden mt-2 flex items-center gap-3">
+            <img id="nichePhotoPreview" alt="Package thumbnail" class="w-16 h-16 rounded-xl object-cover border border-slate-200" />
+            <button type="button" onclick="removeNichePhoto()" class="text-xs font-bold text-rose-600 hover:underline">Remove photo</button>
+          </div>
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+          <button onclick="closeNicheModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">Cancel</button>
+          <button onclick="saveNicheMemory()" class="px-4 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow">Save to Store Map</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 5: "Can't Find It?" Helper & Substitutes -->
+  <div id="cantFindModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-sm overflow-hidden">
+      <div class="px-5 py-3.5 bg-amber-50 border-b border-amber-200 flex items-center justify-between">
+        <h3 class="text-sm font-extrabold text-amber-950">Can't Find <span id="cantFindItemTitle">Item</span>?</h3>
+        <button onclick="closeCantFindModal()" class="text-amber-700 hover:text-amber-950 text-xl font-bold leading-none px-1">&times;</button>
+      </div>
+      <div id="cantFindBody" class="p-5 text-sm text-slate-700 flex flex-col gap-3"></div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 translate-y-2 transition-all duration-200 bg-slate-900 text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-xl">
+    Saved!
+  </div>
+
+  <script>
+    /*************************************************************************
+     * 1. AMES, IA STORES METADATA, REAL HOURS, FALLBACK PRICES & LAYOUTS
+     *************************************************************************/
+    const MIN_DIM = 3;
+    const MAX_DIM = 12;
+
+    const SAMPLE_GROCERY_LIST = [
+      'ground beef',
+      'milk',
+      'eggs',
+      'butter',
+      'bananas',
+      'canned corn',
+      'pasta sauce',
+      '?tarragon/oregano?',
+      'sumac',
+      'rice paper',
+      'liquid smoke'
+    ];
+
+    const STORE_HOURS = {
+      fareway:       { label: 'Mon–Sat 7 AM–9 PM • Closed Sun', days: { 0: null, 1:[7,21], 2:[7,21], 3:[7,21], 4:[7,21], 5:[7,21], 6:[7,21] } },
+      hyvee:         { label: 'Daily 6 AM–11 PM', days: { 0:[6,23], 1:[6,23], 2:[6,23], 3:[6,23], 4:[6,23], 5:[6,23], 6:[6,23] } },
+      north_walmart: { label: 'Daily 6 AM–11 PM', days: { 0:[6,23], 1:[6,23], 2:[6,23], 3:[6,23], 4:[6,23], 5:[6,23], 6:[6,23] } },
+      south_walmart: { label: 'Daily 6 AM–11 PM', days: { 0:[6,23], 1:[6,23], 2:[6,23], 3:[6,23], 4:[6,23], 5:[6,23], 6:[6,23] } },
+      target:        { label: 'Daily 8 AM–10 PM', days: { 0:[8,22], 1:[8,22], 2:[8,22], 3:[8,22], 4:[8,22], 5:[8,22], 6:[8,22] } },
+      aldi:          { label: 'Daily 8:30 AM–8 PM', days: { 0:[8.5,20], 1:[8.5,20], 2:[8.5,20], 3:[8.5,20], 4:[8.5,20], 5:[8.5,20], 6:[8.5,20] } }
+    };
+
+    // Embedded fallback matching the Ames starter prices.json dataset
+    const FALLBACK_PRICES = {
+      last_updated: '2026-12-21',
+      ad_cycle: 'Wednesday Weekly Ad + Monthly Staples Baseline',
+      stores: {
+        fareway: {
+          label: 'Fareway (Stange Rd)',
+          prices: {
+            'chicken breast': { price: 2.99, unit: 'lb', type: 'staple' },
+            'ground beef': { price: 3.99, unit: 'lb', type: 'staple' },
+            'eggs': { price: 2.89, unit: 'dz', type: 'staple' },
+            'milk': { price: 3.29, unit: 'gal', type: 'staple' },
+            'butter': { price: 3.49, unit: 'lb', type: 'staple' },
+            'folgers coffee': { price: 14.96, unit: '25.9oz', type: 'weekly_ad' },
+            'dunkin coffee': { price: 10.99, unit: '12oz', type: 'weekly_ad' },
+            'goldfish crackers': { price: 9.99, unit: 'box', type: 'weekly_ad' },
+            'bananas': { price: 0.59, unit: 'lb', type: 'staple' }
+          }
+        },
+        hyvee: {
+          label: 'Hy-Vee (Lincoln Way)',
+          prices: {
+            'ground beef': { price: 2.99, unit: 'lb', type: 'weekly_ad' },
+            'granny smith apples': { price: 1.48, unit: 'lb', type: 'weekly_ad' },
+            'mandarin oranges': { price: 3.98, unit: '3lb', type: 'weekly_ad' },
+            'canned corn': { price: 0.49, unit: 'can', type: 'weekly_ad' },
+            'green beans': { price: 0.49, unit: 'can', type: 'weekly_ad' },
+            'white bread': { price: 2.29, unit: 'loaf', type: 'weekly_ad' },
+            'peanut butter': { price: 2.48, unit: '16oz', type: 'weekly_ad' },
+            'pasta sauce': { price: 1.99, unit: '24oz', type: 'weekly_ad' },
+            'chicken broth': { price: 1.68, unit: '32oz', type: 'weekly_ad' },
+            'milk': { price: 3.49, unit: 'gal', type: 'staple' },
+            'eggs': { price: 3.19, unit: 'dz', type: 'staple' }
+          }
+        },
+        aldi: {
+          label: 'ALDI (S 5th St)',
+          prices: {
+            'butter': { price: 1.99, unit: 'lb', type: 'weekly_ad' },
+            'cream of mushroom soup': { price: 1.15, unit: 'can', type: 'weekly_ad' },
+            'cream of chicken soup': { price: 1.15, unit: 'can', type: 'weekly_ad' },
+            'sweetened condensed milk': { price: 2.05, unit: 'can', type: 'weekly_ad' },
+            'eggs': { price: 2.49, unit: 'dz', type: 'staple' },
+            'milk': { price: 2.98, unit: 'gal', type: 'staple' },
+            'bananas': { price: 0.49, unit: 'lb', type: 'staple' },
+            'ground beef': { price: 3.79, unit: 'lb', type: 'staple' }
+          }
+        },
+        north_walmart: {
+          label: 'North Walmart (Grand Ave)',
+          prices: {
+            'milk': { price: 2.98, unit: 'gal', type: 'staple' },
+            'eggs': { price: 2.64, unit: 'dz', type: 'staple' },
+            'bananas': { price: 0.50, unit: 'lb', type: 'staple' },
+            'ground beef': { price: 3.84, unit: 'lb', type: 'staple' },
+            'butter': { price: 2.98, unit: 'lb', type: 'staple' },
+            'white bread': { price: 1.48, unit: 'loaf', type: 'staple' }
+          }
+        },
+        south_walmart: {
+          label: 'South Walmart (S Duff Ave)',
+          prices: {
+            'milk': { price: 2.98, unit: 'gal', type: 'staple' },
+            'eggs': { price: 2.64, unit: 'dz', type: 'staple' },
+            'bananas': { price: 0.50, unit: 'lb', type: 'staple' },
+            'ground beef': { price: 3.84, unit: 'lb', type: 'staple' },
+            'butter': { price: 2.98, unit: 'lb', type: 'staple' },
+            'white bread': { price: 1.48, unit: 'loaf', type: 'staple' }
+          }
+        },
+        target: {
+          label: 'Ames Target (S Duff Ave)',
+          prices: {
+            'milk': { price: 3.19, unit: 'gal', type: 'staple' },
+            'eggs': { price: 2.89, unit: 'dz', type: 'staple' },
+            'bananas': { price: 0.25, unit: 'ea', type: 'staple' },
+            'butter': { price: 3.19, unit: 'lb', type: 'staple' },
+            'white bread': { price: 1.99, unit: 'loaf', type: 'staple' }
+          }
+        }
+      }
+    };
+
+    const SUBSTITUTES_DB = {
+      sumac: { look: 'Middle Eastern / Spice Rack top shelf or International aisle', subs: ['Lemon zest + pinch of salt', 'Za’atar seasoning'] },
+      'rice paper': { look: 'International / Asian aisle near soy sauce or sushi endcap', subs: ['Lettuce wraps (butter/romaine)', 'Egg roll or spring roll wrappers'] },
+      'liquid smoke': { look: 'Condiment aisle right beside BBQ sauce & marinades', subs: ['Smoked paprika', 'Chipotle powder'] },
+      tarragon: { look: 'Fresh herb clamshell in Produce or dry spice rack', subs: ['Fresh dill or fennel fronds', 'Chervil'] },
+      oregano: { look: 'Spice aisle or fresh herbs in Produce', subs: ['Marjoram', 'Italian seasoning blend'] },
+      'canned corn': { look: 'Canned vegetables aisle near green beans & peas', subs: ['Frozen sweet corn bag', 'Fresh sweet corn ears'] },
+      'pasta sauce': { look: 'Pasta & Italian aisle next to dry spaghetti', subs: ['Crushed tomatoes + garlic/oregano', 'Canned marinara'] }
+    };
+
+    const DEFAULT_STORES = {
+      fareway: {
+        name: 'Fareway',
+        address: '3619 Stange Rd, Ames, IA',
+        rows: 5, cols: 6,
+        grid: [
+          { r:0,c:0,name:'Dairy Wall',type:'dairy',keywords:['milk','yogurt','greek yogurt','cheese','butter','eggs','cream','juice'] },
+          { r:0,c:1,name:'Meat Counter',type:'meat',keywords:['chicken','chicken breast','beef','ground beef','steak','pork','turkey','sausage','bacon','fish'] },
+          { r:0,c:2,name:'Meat & Seafood',type:'meat',keywords:['shrimp','salmon','roast'] },
+          { r:0,c:3,name:'Deli Case',type:'deli',keywords:['deli','hummus','lunch meat','rotisserie'] },
+          { r:0,c:4,name:'Frozen Wall',type:'frozen',keywords:['frozen','ice cream','pizza','peas','waffles'] },
+          { r:0,c:5,name:'Produce',type:'produce',keywords:['avocado','avocados','apple','banana','bananas','lettuce','spinach','tomato','onion','garlic','lemon','lime','produce'] },
+          { r:1,c:0,name:'A1: Bread & Bakery',type:'bakery',keywords:['bread','white bread','sourdough','buns','bagels','rolls','tortillas'] },
+          { r:1,c:1,name:'A2: Cereal & Coffee',type:'aisle',keywords:['cereal','coffee','folgers coffee','dunkin coffee','tea','oatmeal','peanut butter'] },
+          { r:1,c:2,name:'A3: Pasta & Sauce',type:'aisle',keywords:['pasta','pasta sauce','marinara','soup','broth','chicken broth','canned','canned corn','green beans','rice'] },
+          { r:1,c:3,name:'A4: Baking & Spices',type:'aisle',keywords:['flour','sugar','baking','spices','olive oil','oil','vanilla','salt','oregano','tarragon'] },
+          { r:1,c:4,name:'A5: Snacks & Chips',type:'aisle',keywords:['chips','goldfish crackers','crackers','popcorn','nuts','salsa'] },
+          { r:1,c:5,name:'A6: Beverages',type:'aisle',keywords:['soda','water','sparkling water','drinks'] },
+          { r:2,c:0,name:'Walkway',type:'walkway',keywords:[] },{ r:2,c:1,name:'Walkway',type:'walkway',keywords:[] },{ r:2,c:2,name:'Walkway',type:'walkway',keywords:[] },{ r:2,c:3,name:'Walkway',type:'walkway',keywords:[] },{ r:2,c:4,name:'Walkway',type:'walkway',keywords:[] },{ r:2,c:5,name:'Walkway',type:'walkway',keywords:[] },
+          { r:3,c:0,name:'A7: Paper & Clean',type:'general',keywords:['paper towels','toilet paper','detergent','soap','cleaning'] },
+          { r:3,c:1,name:'Walkway',type:'walkway',keywords:[] },{ r:3,c:2,name:'Walkway',type:'walkway',keywords:[] },{ r:3,c:3,name:'Walkway',type:'walkway',keywords:[] },{ r:3,c:4,name:'Walkway',type:'walkway',keywords:[] },{ r:3,c:5,name:'Walkway',type:'walkway',keywords:[] },
+          { r:4,c:0,name:'Checkout',type:'checkout',keywords:[] },{ r:4,c:1,name:'Checkout',type:'checkout',keywords:[] },{ r:4,c:2,name:'Walkway',type:'walkway',keywords:[] },{ r:4,c:3,name:'Walkway',type:'walkway',keywords:[] },{ r:4,c:4,name:'Walkway',type:'walkway',keywords:[] },{ r:4,c:5,name:'Entrance',type:'entrance',keywords:[] }
+        ]
+      },
+      hyvee: {
+        name: 'Hy-Vee',
+        address: '640 Lincoln Way, Ames, IA',
+        rows: 5, cols: 6,
+        grid: [
+          { r:0,c:0,name:'Dairy & Milk',type:'dairy',keywords:['milk','yogurt','cheese','butter','eggs','cream'] },
+          { r:0,c:1,name:'Meat & Seafood',type:'meat',keywords:['chicken','chicken breast','beef','ground beef','steak','pork','salmon','bacon'] },
+          { r:0,c:2,name:'Deli / Market Grille',type:'deli',keywords:['deli','hummus','rotisserie','sushi'] },
+          { r:0,c:3,name:'Bakery',type:'bakery',keywords:['bread','white bread','sourdough','bagels','buns','tortillas'] },
+          { r:0,c:4,name:'Floral & Health',type:'general',keywords:['vitamins','flowers','protein'] },
+          { r:0,c:5,name:'Produce',type:'produce',keywords:['avocado','apple','granny smith apples','banana','bananas','mandarin oranges','lettuce','spinach','tomato','onion','garlic','produce'] },
+          { r:1,c:0,name:'A12: Frozen Foods',type:'frozen',keywords:['frozen','ice cream','pizza','waffles','peas'] },
+          { r:1,c:1,name:'A10: Baking & Spices',type:'aisle',keywords:['flour','sugar','baking','spices','olive oil','oil','oregano','tarragon'] },
+          { r:1,c:2,name:'A8: International',type:'aisle',keywords:['international','asian','soy sauce','rice','taco','salsa'] },
+          { r:1,c:3,name:'A6: Pasta & Canned',type:'aisle',keywords:['pasta','pasta sauce','marinara','soup','broth','chicken broth','canned','canned corn','green beans'] },
+          { r:1,c:4,name:'A4: Cereal & Coffee',type:'aisle',keywords:['cereal','coffee','tea','oatmeal','peanut butter'] },
+          { r:1,c:5,name:'A2: Snacks & Chips',type:'aisle',keywords:['chips','crackers','popcorn','nuts'] },
+          { r:2,c:0,name:'Pharmacy',type:'pharmacy',keywords:['pharmacy','medicine','ibuprofen','bandaids'] },
+          { r:2,c:1,name:'Walkway',type:'walkway',keywords:[] },{ r:2,c:2,name:'Walkway',type:'walkway',keywords:[] },{ r:2,c:3,name:'Walkway',type:'walkway',keywords:[] },{ r:2,c:4,name:'Walkway',type:'walkway',keywords:[] },{ r:2,c:5,name:'Walkway',type:'walkway',keywords:[] },
+          { r:3,c:0,name:'Walkway',type:'walkway',keywords:[] },{ r:3,c:1,name:'Walkway',type:'walkway',keywords:[] },{ r:3,c:2,name:'Walkway',type:'walkway',keywords:[] },{ r:3,c:3,name:'Walkway',type:'walkway',keywords:[] },{ r:3,c:4,name:'Walkway',type:'walkway',keywords:[] },{ r:3,c:5,name:'Walkway',type:'walkway',keywords:[] },
+          { r:4,c:0,name:'Checkout',type:'checkout',keywords:[] },{ r:4,c:1,name:'Self Checkout',type:'checkout',keywords:[] },{ r:4,c:2,name:'Walkway',type:'walkway',keywords:[] },{ r:4,c:3,name:'Walkway',type:'walkway',keywords:[] },{ r:4,c:4,name:'Walkway',type:'walkway',keywords:[] },{ r:4,c:5,name:'Entrance',type:'entrance',keywords:[] }
+        ]
+      },
+      north_walmart: {
+        name: 'North Walmart',
+        address: '3105 Grand Ave, Ames, IA',
+        rows: 5, cols: 7,
+        grid: [
+          { r:0,c:0,name:'Dairy & Milk',type:'dairy',keywords:['milk','yogurt','cheese','butter','eggs','cream'] },
+          { r:0,c:1,name:'Meat & Poultry',type:'meat',keywords:['chicken','chicken breast','beef','ground beef','steak','pork','turkey','bacon'] },
+          { r:0,c:2,name:'Deli',type:'deli',keywords:['deli','hummus','lunch meat','rotisserie'] },
+          { r:0,c:3,name:'Bakery',type:'bakery',keywords:['bread','white bread','sourdough','buns','bagels','tortillas'] },
+          { r:0,c:4,name:'Walkway',type:'walkway',keywords:[] },
+          { r:0,c:5,name:'Produce',type:'produce',keywords:['avocado','apple','banana','bananas','lettuce','spinach','tomato','onion','garlic','produce'] },
+          { r:0,c:6,name:'Pharmacy',type:'pharmacy',keywords:['pharmacy','medicine','vitamins'] },
+          { r:1,c:0,name:'A14: Frozen Foods',type:'frozen',keywords:['frozen','ice cream','pizza','peas','waffles'] },
+          { r:1,c:1,name:'A10: Baking & Spices',type:'aisle',keywords:['flour','sugar','baking','spices','olive oil','oil','oregano','tarragon'] },
+          { r:1,c:2,name:'A8: International',type:'aisle',keywords:['international','asian','soy sauce','rice','taco','salsa'] },
+          { r:1,c:3,name:'A6: Pasta & Canned',type:'aisle',keywords:['pasta','pasta sauce','marinara','soup','broth','canned','canned corn','green beans'] },
+          { r:1,c:4,name:'A4: Cereal & Coffee',type:'aisle',keywords:['cereal','coffee','tea','oatmeal','peanut butter'] },
+          { r:1,c:5,name:'A2: Condiments',type:'aisle',keywords:['ketchup','mustard','mayo','bbq','vinegar'] },
+          { r:1,c:6,name:'Home & General',type:'general',keywords:['paper towels','toilet paper','detergent','soap','cleaning'] },
+          { r:2,c:0,name:'Walkway',type:'walkway',keywords:[] },{ r:2,c:1,name:'A9: Snacks & Chips',type:'aisle',keywords:['chips','crackers','popcorn','nuts'] },
+          { r:2,c:2,name:'A11: Beverages',type:'aisle',keywords:['soda','water','sparkling water'] },
+          { r:2,c:3,name:'Walkway',type:'walkway',keywords:[] },{ r:2,c:4,name:'Walkway',type:'walkway',keywords:[] },{ r:2,c:5,name:'Walkway',type:'walkway',keywords:[] },{ r:2,c:6,name:'Walkway',type:'walkway',keywords:[] },
+          { r:3,c:0,name:'Walkway',type:'walkway',keywords:[] },{ r:3,c:1,name:'Walkway',type:'walkway',keywords:[] },{ r:3,c:2,name:'Walkway',type:'walkway',keywords:[] },{ r:3,c:3,name:'Walkway',type:'walkway',keywords:[] },{ r:3,c:4,name:'Walkway',type:'walkway',keywords:[] },{ r:3,c:5,name:'Walkway',type:'walkway',keywords:[] },{ r:3,c:6,name:'Walkway',type:'walkway',keywords:[] },
+          { r:4,c:0,name:'Checkout',type:'checkout',keywords:[] },{ r:4,c:1,name:'Self Checkout',type:'checkout',keywords:[] },{ r:4,c:2,name:'Walkway',type:'walkway',keywords:[] },{ r:4,c:3,name:'Walkway',type:'walkway',keywords:[] },{ r:4,c:4,name:'Walkway',type:'walkway',keywords:[] },{ r:4,c:5,name:'Walkway',type:'walkway',keywords:[] },{ r:4,c:6,name:'Grocery Entrance',type:'entrance',keywords:[] }
+        ]
+      },
+      south_walmart: {
+        name: 'South Walmart',
+        address: '534 S Duff Ave, Ames, IA',
+        rows: 5, cols: 7,
+        grid: [
+          { r:0,c:0,name:'Produce',type:'produce',keywords:['avocado','apple','banana','bananas','lettuce','spinach','tomato','onion','garlic','produce'] },
+          { r:0,c:1,name:'Bakery',type:'bakery',keywords:['bread','white bread','sourdough','buns','bagels','tortillas'] },
+          { r:0,c:2,name:'Deli',type:'deli',keywords:['deli','hummus','lunch meat','rotisserie'] },
+          { r:0,c:3,name:'Meat & Poultry',type:'meat',keywords:['chicken','chicken breast','beef','ground beef','steak','pork','turkey','bacon'] },
+          { r:0,c:4,name:'Dairy & Milk',type:'dairy',keywords:['milk','yogurt','cheese','butter','eggs','cream'] },
+          { r:0,c:5,name:'Walkway',type:'walkway',keywords:[] },
+          { r:0,c:6,name:'Pharmacy',type:'pharmacy',keywords:['pharmacy','medicine','vitamins'] },
+          { r:1,c:0,name:'A2: Condiments',type:'aisle',keywords:['ketchup','mustard','mayo','bbq','vinegar'] },
+          { r:1,c:1,name:'A4: Cereal & Coffee',type:'aisle',keywords:['cereal','coffee','tea','oatmeal','peanut butter'] },
+          { r:1,c:2,name:'A6: Pasta & Canned',type:'aisle',keywords:['pasta','pasta sauce','marinara','soup','broth','canned','canned corn','green beans'] },
+          { r:1,c:3,name:'A8: International',type:'aisle',keywords:['international','asian','soy sauce','rice','taco','salsa'] },
+          { r:1,c:4,name:'A10: Baking & Spices',type:'aisle',keywords:['flour','sugar','baking','spices','olive oil','oil','oregano','tarragon'] },
+          { r:1,c:5,name:'A14: Frozen Foods',type:'frozen',keywords:['frozen','ice cream','pizza','peas','waffles'] },
+          { r:1,c:6,name:'Home & General',type:'general',keywords:['paper towels','toilet paper','detergent','soap','cleaning'] },
+          { r:2,c:0,name:'Walkway',type:'walkway',keywords:[] },{ r:2,c:1,name:'Walkway',type:'walkway',keywords:[] },
+          { r:2,c:2,name:'A9: Snacks & Chips',type:'aisle',keywords:['chips','crackers','popcorn','nuts'] },
+          { r:2,c:3,name:'A11: Beverages',type:'aisle',keywords:['soda','water','sparkling water'] },
+          { r:2,c:4,name:'Walkway',type:'walkway',keywords:[] },{ r:2,c:5,name:'Walkway',type:'walkway',keywords:[] },{ r:2,c:6,name:'Walkway',type:'walkway',keywords:[] },
+          { r:3,c:0,name:'Walkway',type:'walkway',keywords:[] },{ r:3,c:1,name:'Walkway',type:'walkway',keywords:[] },{ r:3,c:2,name:'Walkway',type:'walkway',keywords:[] },{ r:3,c:3,name:'Walkway',type:'walkway',keywords:[] },{ r:3,c:4,name:'Walkway',type:'walkway',keywords:[] },{ r:3,c:5,name:'Walkway',type:'walkway',keywords:[] },{ r:3,c:6,name:'Walkway',type:'walkway',keywords:[] },
+          { r:4,c:0,name:'Grocery Entrance',type:'entrance',keywords:[] },{ r:4,c:1,name:'Walkway',type:'walkway',keywords:[] },{ r:4,c:2,name:'Walkway',type:'walkway',keywords:[] },{ r:4,c:3,name:'Walkway',type:'walkway',keywords:[] },{ r:4,c:4,name:'Walkway',type:'walkway',keywords:[] },{ r:4,c:5,name:'Self Checkout',type:'checkout',keywords:[] },{ r:4,c:6,name:'Checkout',type:'checkout',keywords:[] }
+        ]
+      },
+      target: {
+        name: 'Ames Target',
+        address: '320 S Duff Ave, Ames, IA',
+        rows: 5, cols: 7,
+        grid: [
+          { r:0,c:0,name:'Pharmacy / Health',type:'pharmacy',keywords:['pharmacy','medicine','vitamins','shampoo'] },
+          { r:0,c:1,name:'Dairy & Milk',type:'dairy',keywords:['milk','yogurt','cheese','butter','eggs','cream'] },
+          { r:0,c:2,name:'Meat & Fresh',type:'meat',keywords:['chicken','chicken breast','beef','ground beef','steak','pork','bacon'] },
+          { r:0,c:3,name:'Bakery & Bread',type:'bakery',keywords:['bread','white bread','sourdough','buns','bagels','tortillas'] },
+          { r:0,c:4,name:'Deli & Prepared',type:'deli',keywords:['deli','hummus','lunch meat','salad'] },
+          { r:0,c:5,name:'Produce',type:'produce',keywords:['avocado','apple','banana','bananas','lettuce','spinach','tomato','onion','garlic','produce'] },
+          { r:0,c:6,name:'Home & Style',type:'general',keywords:['towels','candles','home','clothing'] },
+          { r:1,c:0,name:'Household Clean',type:'general',keywords:['paper towels','toilet paper','detergent','soap','cleaning'] },
+          { r:1,c:1,name:'W10: Frozen',type:'frozen',keywords:['frozen','ice cream','pizza','peas','waffles'] },
+          { r:1,c:2,name:'W8: Baking & Oil',type:'aisle',keywords:['flour','sugar','baking','spices','olive oil','oil','oregano','tarragon'] },
+          { r:1,c:3,name:'W6: Pasta & Global',type:'aisle',keywords:['pasta','pasta sauce','marinara','soup','international','rice','canned corn','green beans'] },
+          { r:1,c:4,name:'W4: Coffee & Cereal',type:'aisle',keywords:['cereal','coffee','tea','oatmeal','peanut butter'] },
+          { r:1,c:5,name:'W2: Snacks & Chips',type:'aisle',keywords:['chips','crackers','popcorn','nuts'] },
+          { r:1,c:6,name:'Walkway',type:'walkway',keywords:[] },
+          { r:2,c:0,name:'Walkway',type:'walkway',keywords:[] },{ r:2,c:1,name:'Walkway',type:'walkway',keywords:[] },{ r:2,c:2,name:'Walkway',type:'walkway',keywords:[] },{ r:2,c:3,name:'Walkway',type:'walkway',keywords:[] },{ r:2,c:4,name:'Walkway',type:'walkway',keywords:[] },{ r:2,c:5,name:'Walkway',type:'walkway',keywords:[] },{ r:2,c:6,name:'Walkway',type:'walkway',keywords:[] },
+          { r:3,c:0,name:'Walkway',type:'walkway',keywords:[] },{ r:3,c:1,name:'Walkway',type:'walkway',keywords:[] },{ r:3,c:2,name:'Walkway',type:'walkway',keywords:[] },{ r:3,c:3,name:'Walkway',type:'walkway',keywords:[] },{ r:3,c:4,name:'Walkway',type:'walkway',keywords:[] },{ r:3,c:5,name:'Walkway',type:'walkway',keywords:[] },{ r:3,c:6,name:'Walkway',type:'walkway',keywords:[] },
+          { r:4,c:0,name:'Checkout',type:'checkout',keywords:[] },{ r:4,c:1,name:'Self Checkout',type:'checkout',keywords:[] },{ r:4,c:2,name:'Walkway',type:'walkway',keywords:[] },{ r:4,c:3,name:'Walkway',type:'walkway',keywords:[] },{ r:4,c:4,name:'Walkway',type:'walkway',keywords:[] },{ r:4,c:5,name:'Walkway',type:'walkway',keywords:[] },{ r:4,c:6,name:'Entrance',type:'entrance',keywords:[] }
+        ]
+      },
+      aldi: {
+        name: 'Ames ALDI',
+        address: '108 S 5th St, Ames, IA',
+        rows: 5, cols: 5,
+        grid: [
+          { r:0,c:0,name:'Dairy & Milk',type:'dairy',keywords:['milk','yogurt','cheese','butter','eggs','cream','sweetened condensed milk'] },
+          { r:0,c:1,name:'Meat & Poultry',type:'meat',keywords:['chicken','chicken breast','beef','ground beef','steak','pork','bacon'] },
+          { r:0,c:2,name:'Deli & Cheese',type:'deli',keywords:['deli','hummus','specialty cheese'] },
+          { r:0,c:3,name:'Frozen Chests',type:'frozen',keywords:['frozen','ice cream','pizza','peas','waffles'] },
+          { r:0,c:4,name:'Produce',type:'produce',keywords:['avocado','apple','banana','bananas','lettuce','spinach','tomato','onion','garlic','produce'] },
+          { r:1,c:0,name:'A4: Baking & Spices',type:'aisle',keywords:['flour','sugar','baking','spices','olive oil','oil','oregano','tarragon'] },
+          { r:1,c:1,name:'A3: Pasta & Canned',type:'aisle',keywords:['pasta','pasta sauce','marinara','soup','cream of mushroom soup','cream of chicken soup','canned','canned corn','green beans','rice'] },
+          { r:1,c:2,name:'A2: Snacks & Chips',type:'aisle',keywords:['chips','crackers','popcorn','nuts','salsa'] },
+          { r:1,c:3,name:'A1: Bakery & Coffee',type:'bakery',keywords:['bread','white bread','sourdough','coffee','cereal','tea'] },
+          { r:1,c:4,name:'Walkway',type:'walkway',keywords:[] },
+          { r:2,c:0,name:'ALDI Finds',type:'general',keywords:['paper towels','toilet paper','detergent','soap','home','finds'] },
+          { r:2,c:1,name:'Walkway',type:'walkway',keywords:[] },{ r:2,c:2,name:'Walkway',type:'walkway',keywords:[] },{ r:2,c:3,name:'Walkway',type:'walkway',keywords:[] },{ r:2,c:4,name:'Walkway',type:'walkway',keywords:[] },
+          { r:3,c:0,name:'Walkway',type:'walkway',keywords:[] },{ r:3,c:1,name:'Walkway',type:'walkway',keywords:[] },{ r:3,c:2,name:'Walkway',type:'walkway',keywords:[] },{ r:3,c:3,name:'Walkway',type:'walkway',keywords:[] },{ r:3,c:4,name:'Walkway',type:'walkway',keywords:[] },
+          { r:4,c:0,name:'Checkout',type:'checkout',keywords:[] },{ r:4,c:1,name:'Checkout',type:'checkout',keywords:[] },{ r:4,c:2,name:'Walkway',type:'walkway',keywords:[] },{ r:4,c:3,name:'Walkway',type:'walkway',keywords:[] },{ r:4,c:4,name:'Entrance',type:'entrance',keywords:[] }
+        ]
+      }
+    };
+
+    /*************************************************************************
+     * 2. STATE, LOCALSTORAGE & LIVE PRICES.JSON LOADING
+     *************************************************************************/
+    const KEY_LAYOUTS = 'aislepath_v4_layouts';
+    const KEY_PRICES  = 'aislepath_v4_prices';
+    const KEY_PHOTOS  = 'aislepath_v4_niche_photos';
+    const KEY_LIST    = 'aislepath_v4_list';
+
+    let storeLayouts = loadJSON(KEY_LAYOUTS, DEFAULT_STORES);
+    let priceData    = loadJSON(KEY_PRICES, FALLBACK_PRICES);
+    let nichePhotos  = loadJSON(KEY_PHOTOS, {});
+    let priceFeedStatus = 'fallback'; // 'live' | 'fallback'
+
+    Object.keys(DEFAULT_STORES).forEach(k => {
+      if (!storeLayouts[k]) storeLayouts[k] = deepClone(DEFAULT_STORES[k]);
+      if (!priceData.stores) priceData.stores = deepClone(FALLBACK_PRICES.stores);
+      if (!priceData.stores[k]) priceData.stores[k] = deepClone(FALLBACK_PRICES.stores[k]);
+    });
+
+    let currentStoreKey = 'fareway';
+    let appMode = 'planning';
+    let editLayoutMode = false;
+    let coldLastEnabled = true;
+    let checkedItems = {};
+    let shoppingStopIdx = 0;
+    let activeEditCellIdx = null;
+    let activeNicheItem = null;
+    let wakeLockSentinel = null;
+    let lastRouteStops = [];
+
+    function deepClone(o) { return JSON.parse(JSON.stringify(o)); }
+    function loadJSON(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : deepClone(fallback);
+      } catch {
+        return deepClone(fallback);
+      }
+    }
+    function saveJSON(key, val) {
+      try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) { console.warn('Storage full:', e); }
+    }
+
+    async function loadExternalPrices() {
+      try {
+        const res = await fetch('./prices.json', { cache: 'no-store' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const json = await res.json();
+        if (!json || !json.stores) throw new Error('Invalid prices.json format');
+        priceData = json;
+        saveJSON(KEY_PRICES, priceData);
+        priceFeedStatus = 'live';
+        updatePriceFeedBadge();
+        renderAll();
+      } catch {
+        priceFeedStatus = 'fallback';
+        updatePriceFeedBadge();
+      }
+    }
+
+    function updatePriceFeedBadge() {
+      const b = document.getElementById('priceFeedBadge');
+      if (priceFeedStatus === 'live') {
+        b.textContent = `Live prices.json (${priceData.last_updated || 'today'})`;
+        b.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-200 border border-emerald-400/30';
+      } else {
+        b.textContent = 'Offline fallback';
+        b.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-200 border border-amber-400/30';
+      }
+    }
+
+    function getStorePriceEntry(storeKey, itemName) {
+      const dict = priceData?.stores?.[storeKey]?.prices || {};
+      const q = itemName.toLowerCase().trim();
+      if (dict[q]) return { key: q, ...dict[q] };
+      for (const [k, v] of Object.entries(dict)) {
+        if (q.includes(k) || k.includes(q)) return { key: k, ...v };
+      }
+      return null;
+    }
+
+    function computeStoreBasket(storeKey, items) {
+      let total = 0;
+      let pricedCount = 0;
+      let weeklyAdCount = 0;
+      items.forEach(it => {
+        if (it.uncertain) return;
+        const entry = getStorePriceEntry(storeKey, it.name);
+        if (entry) {
+          total += Number(entry.price) || 0;
+          pricedCount++;
+          if (entry.type === 'weekly_ad') weeklyAdCount++;
+        }
+      });
+      return { total, pricedCount, totalItems: items.filter(i => !i.uncertain).length, weeklyAdCount };
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.remove('opacity-0', 'translate-y-2');
+      t.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(showToast._timer);
+      showToast._timer = setTimeout(() => {
+        t.classList.remove('opacity-100', 'translate-y-0');
+        t.classList.add('opacity-0', 'translate-y-2');
+      }, 2400);
+    }
+
+    /*************************************************************************
+     * 3. LIVE AMES STORE HOURS & TALLER CARD STORE TABS
+     *************************************************************************/
+    function formatHour(h) {
+      const hr = Math.floor(h);
+      const min = Math.round((h - hr) * 60);
+      const ampm = hr >= 12 ? 'PM' : 'AM';
+      const h12 = hr % 12 === 0 ? 12 : hr % 12;
+      return min ? `${h12}:${min.toString().padStart(2,'0')} ${ampm}` : `${h12} ${ampm}`;
+    }
+
+    function getStoreOpenStatus(storeKey) {
+      const cfg = STORE_HOURS[storeKey];
+      const now = new Date();
+      const day = now.getDay();
+      const cur = now.getHours() + now.getMinutes() / 60;
+      const range = cfg.days[day];
+      if (!range) return { open: false, text: 'Closed Sun', full: 'Closed today (Sunday)' };
+      const [openH, closeH] = range;
+      if (cur >= openH && cur < closeH) {
+        return { open: true, text: `Open · ${formatHour(closeH)}`, full: `Open until ${formatHour(closeH)}` };
+      }
+      if (cur < openH) {
+        return { open: false, text: `Opens ${formatHour(openH)}`, full: `Closed • Opens at ${formatHour(openH)}` };
+      }
+      return { open: false, text: 'Closed', full: `Closed • ${cfg.label}` };
+    }
+
+    function renderStoreTabs(items) {
+      const nav = document.getElementById('storeTabsNav');
+      nav.innerHTML = Object.keys(DEFAULT_STORES).map(key => {
+        const s = storeLayouts[key];
+        const status = getStoreOpenStatus(key);
+        const basket = computeStoreBasket(key, items);
+        const active = key === currentStoreKey;
+        const badgeCls = status.open
+          ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/30'
+          : 'bg-rose-500/20 text-rose-300 border-rose-400/30';
+
+        return `
+          <button onclick="selectStore('${key}')" class="tap-clean shrink-0 min-w-[146px] sm:min-w-[156px] text-left flex flex-col justify-between gap-1.5 px-3 py-2.5 rounded-2xl border transition ${
+            active
+              ? 'bg-indigo-600 border-indigo-400 text-white shadow-lg ring-2 ring-indigo-300/40'
+              : 'bg-slate-800/95 border-slate-700 text-slate-200 hover:bg-slate-700/90'
+          }">
+            <div class="flex items-start justify-between gap-1.5 w-full">
+              <span class="text-xs sm:text-[13px] font-extrabold leading-tight">${s.name}</span>
+              ${basket.weeklyAdCount > 0 ? `<span class="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 shrink-0">${basket.weeklyAdCount} Ad</span>` : ''}
+            </div>
+            <div class="flex items-center justify-between gap-2 w-full">
+              <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-md border ${badgeCls}">${status.text}</span>
+            </div>
+            <div class="flex items-baseline justify-between gap-1.5 w-full pt-1 border-t ${active ? 'border-indigo-400/40' : 'border-slate-700'}">
+              <span class="text-sm font-extrabold tracking-tight ${active ? 'text-white' : 'text-emerald-300'}">${basket.pricedCount > 0 ? `~$${basket.total.toFixed(2)}` : '—'}</span>
+              <span class="text-[10px] font-medium ${active ? 'text-indigo-100' : 'text-slate-400'}">${basket.pricedCount}/${basket.totalItems} priced</span>
+            </div>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function selectStore(key) {
+      currentStoreKey = key;
+      shoppingStopIdx = 0;
+      renderAll();
+    }
+
+    /*************************************************************************
+     * 4. MODES: PLANNING vs SHOPPING, WAKE LOCK, COLD LAST
+     *************************************************************************/
+    function setAppMode(mode) {
+      appMode = mode;
+      const isShop = mode === 'shopping';
+      if (isShop) editLayoutMode = false;
+
+      document.getElementById('modePlanningBtn').className = `tap-clean px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition ${!isShop ? 'bg-indigo-600 text-white shadow' : 'text-slate-300 hover:text-white'}`;
+      document.getElementById('modeShoppingBtn').className = `tap-clean px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition ${isShop ? 'bg-emerald-600 text-white shadow' : 'text-slate-300 hover:text-white'}`;
+
+      document.getElementById('storeTabsNav').classList.toggle('hidden', isShop);
+      document.getElementById('dealSummaryBanner').classList.toggle('hidden', isShop);
+      document.getElementById('sidebarColumn').classList.toggle('hidden', isShop);
+      document.getElementById('editLayoutBtn').classList.toggle('hidden', isShop);
+      document.getElementById('shoppingBottomDock').classList.toggle('hidden', !isShop);
+
+      const mapCol = document.getElementById('mapColumn');
+      mapCol.classList.toggle('lg:col-span-8', !isShop);
+      mapCol.classList.toggle('lg:col-span-12', isShop);
+      document.body.classList.toggle('pb-64', isShop);
+
+      renderAll();
+    }
+
+    function toggleColdLast(val) {
+      coldLastEnabled = val;
+      shoppingStopIdx = 0;
+      renderAll();
+      showToast(val ? 'Cold & Frozen moved to end of route' : 'Shortest geometric route active');
+    }
+
+    async function toggleWakeLock() {
+      const btnLabel = document.getElementById('wakeLockLabel');
+      const btn = document.getElementById('wakeLockBtn');
+      if (wakeLockSentinel) {
+        await wakeLockSentinel.release();
+        wakeLockSentinel = null;
+        btnLabel.textContent = 'Awake Off';
+        btn.classList.remove('bg-amber-600', 'text-white', 'border-amber-500');
+        showToast('Screen Wake Lock released');
+        return;
+      }
+      if (!('wakeLock' in navigator)) {
+        showToast('Wake Lock not supported on this browser');
+        return;
+      }
+      try {
+        wakeLockSentinel = await navigator.wakeLock.request('screen');
+        btnLabel.textContent = 'Awake On';
+        btn.classList.add('bg-amber-600', 'text-white', 'border-amber-500');
+        showToast('Screen will stay awake while shopping');
+        wakeLockSentinel.addEventListener('release', () => {
+          wakeLockSentinel = null;
+          btnLabel.textContent = 'Awake Off';
+          btn.classList.remove('bg-amber-600', 'text-white', 'border-amber-500');
+        });
+      } catch {
+        showToast('Could not enable Screen Wake Lock');
+      }
+    }
+
+    function toggleEditLayout() {
+      editLayoutMode = !editLayoutMode;
+      const btn = document.getElementById('editLayoutBtn');
+      btn.textContent = editLayoutMode ? 'Done Editing' : 'Edit Layout';
+      btn.className = `tap-clean px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
+        editLayoutMode ? 'bg-amber-500 text-white border-amber-600 shadow' : 'bg-slate-100 hover:bg-slate-200 text-slate-800 border-slate-200'
+      }`;
+      document.getElementById('editModeBanner').classList.toggle('hidden', !editLayoutMode);
+      document.getElementById('resetStoreBtn').classList.toggle('hidden', !editLayoutMode);
+      renderAll();
+    }
+
+    /*************************************************************************
+     * 5. GROCERY LIST PARSING, CONFIDENCE FLAGS & ROUTING
+     *************************************************************************/
+    function parseGroceryItems() {
+      const raw = document.getElementById('groceryInput').value || '';
+      return raw
+        .split('\n')
+        .map(s => s.trim())
+        .filter(Boolean)
+        .map(line => {
+          const m = line.match(/^\?(.+)\?$/);
+          if (m) {
+            return { raw: line, name: m[1].trim(), uncertain: true, options: m[1].split('/').map(x => x.trim()).filter(Boolean) };
+          }
+          return { raw: line, name: line, uncertain: false, options: [] };
+        });
+    }
+
+    function handleGroceryInputChange() {
+      saveJSON(KEY_LIST, document.getElementById('groceryInput').value);
+      renderAll();
+    }
+
+    function loadSampleList() {
+      document.getElementById('groceryInput').value = SAMPLE_GROCERY_LIST.join('\n');
+      saveJSON(KEY_LIST, document.getElementById('groceryInput').value);
+      renderAll();
+      showToast('Loaded sample list with Ames weekly ad items');
+    }
+
+    function clearCheckedItems() {
+      checkedItems = {};
+      renderAll();
+      showToast('Cleared all checkmarks');
+    }
+
+    function confirmUncertainItem(rawLine, chosenWord) {
+      const lines = (document.getElementById('groceryInput').value || '').split('\n');
+      const updated = lines.map(l => l.trim() === rawLine ? chosenWord : l);
+      document.getElementById('groceryInput').value = updated.join('\n');
+      saveJSON(KEY_LIST, document.getElementById('groceryInput').value);
+      renderAll();
+      showToast(`Confirmed "${chosenWord}"`);
+    }
+
+    function matchItemToZone(itemName, grid) {
+      const q = itemName.toLowerCase();
+      for (let i = 0; i < grid.length; i++) {
+        const c = grid[i];
+        if (c.type === 'walkway' || c.type === 'entrance' || c.type === 'checkout') continue;
+        if ((c.keywords || []).some(k => k.toLowerCase() === q)) return i;
+      }
+      for (let i = 0; i < grid.length; i++) {
+        const c = grid[i];
+        if (c.type === 'walkway' || c.type === 'entrance' || c.type === 'checkout') continue;
+        if ((c.keywords || []).some(k => q.includes(k.toLowerCase()) || k.toLowerCase().includes(q))) return i;
+      }
+      return -1;
+    }
+
+    function computeRoute(grid, matchesByIdx) {
+      const store = storeLayouts[currentStoreKey];
+      const entIdx = grid.findIndex(c => c.type === 'entrance');
+      const chkIdx = grid.findIndex(c => c.type === 'checkout');
+      const start = entIdx !== -1 ? grid[entIdx] : { r: store.rows - 1, c: store.cols - 1 };
+      const end   = chkIdx !== -1 ? grid[chkIdx] : { r: store.rows - 1, c: 0 };
+
+      const stopIdxs = Object.keys(matchesByIdx).map(Number);
+      const isCold = (idx) => ['frozen', 'dairy', 'meat'].includes(grid[idx].type);
+
+      const nearestNeighbor = (list, from) => {
+        const rem = [...list];
+        const ordered = [];
+        let cur = from;
+        while (rem.length) {
+          let bestI = 0, bestD = Infinity;
+          rem.forEach((idx, i) => {
+            const g = grid[idx];
+            const d = Math.abs(g.r - cur.r) + Math.abs(g.c - cur.c);
+            if (d < bestD) { bestD = d; bestI = i; }
+          });
+          const chosen = rem.splice(bestI, 1)[0];
+          ordered.push(chosen);
+          cur = grid[chosen];
+        }
+        return ordered;
+      };
+
+      let orderedIdxs;
+      if (coldLastEnabled) {
+        const dry = stopIdxs.filter(i => !isCold(i));
+        const cold = stopIdxs.filter(i => isCold(i));
+        const dryOrder = nearestNeighbor(dry, start);
+        const pivot = dryOrder.length ? grid[dryOrder[dryOrder.length - 1]] : start;
+        const coldOrder = nearestNeighbor(cold, pivot);
+        orderedIdxs = [...dryOrder, ...coldOrder];
+      } else {
+        orderedIdxs = nearestNeighbor(stopIdxs, start);
+      }
+
+      return {
+        start,
+        end,
+        stops: orderedIdxs.map((idx, i) => ({
+          stopNumber: i + 1,
+          cellIdx: idx,
+          cell: grid[idx],
+          items: matchesByIdx[idx]
+        }))
+      };
+    }
+
+    /*************************************************************************
+     * 6. RENDERING: MAP, STOPS, DEALS BANNER, SHOPPING DOCK
+     *************************************************************************/
+    const TYPE_COLORS = {
+      produce:  { fill:'#ecfdf5', stroke:'#10b981', text:'#065f46' },
+      bakery:   { fill:'#fffbeb', stroke:'#f59e0b', text:'#92400e' },
+      deli:     { fill:'#fef3c7', stroke:'#d97706', text:'#78350f' },
+      meat:     { fill:'#fff1f2', stroke:'#f43f5e', text:'#9f1239' },
+      dairy:    { fill:'#f0f9ff', stroke:'#0ea5e9', text:'#075985' },
+      frozen:   { fill:'#e0f2fe', stroke:'#0284c7', text:'#0c4a6e' },
+      aisle:    { fill:'#eef2ff', stroke:'#6366f1', text:'#312e81' },
+      pharmacy: { fill:'#f5f3ff', stroke:'#8b5cf6', text:'#4c1d95' },
+      general:  { fill:'#f5f3ff', stroke:'#7c3aed', text:'#4c1d95' },
+      entrance: { fill:'#dcfce7', stroke:'#16a34a', text:'#14532d' },
+      checkout: { fill:'#e2e8f0', stroke:'#475569', text:'#0f172a' },
+      walkway:  { fill:'#f8fafc', stroke:'#e2e8f0', text:'#94a3b8' }
+    };
+
+    function renderAll() {
+      const store = storeLayouts[currentStoreKey];
+      const items = parseGroceryItems();
+
+      renderStoreTabs(items);
+
+      document.getElementById('currentStoreTitle').textContent = `${store.name} Floor Plan`;
+      document.querySelectorAll('.store-name-inline').forEach(el => el.textContent = store.name);
+
+      const status = getStoreOpenStatus(currentStoreKey);
+      const badge = document.getElementById('currentStoreHoursBadge');
+      badge.textContent = status.full;
+      badge.className = `text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${
+        status.open ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200'
+      }`;
+
+      document.getElementById('mapSubtitle').textContent = editLayoutMode
+        ? 'Edit Mode: Tap a cell to edit/add, or tap × to delete.'
+        : `${store.address} • Tap any numbered stop badge to focus it.`;
+
+      document.getElementById('gridRowsCount').textContent = store.rows;
+      document.getElementById('gridColsCount').textContent = store.cols;
+      document.getElementById('parsedCountLabel').textContent = `${items.length} item${items.length === 1 ? '' : 's'} parsed`;
+
+      const matchesByIdx = {};
+      const unmatched = [];
+      items.forEach(it => {
+        const idx = matchItemToZone(it.name, store.grid);
+        if (idx !== -1) {
+          if (!matchesByIdx[idx]) matchesByIdx[idx] = [];
+          matchesByIdx[idx].push(it);
+        } else {
+          unmatched.push(it);
+        }
+      });
+
+      const route = computeRoute(store.grid, matchesByIdx);
+      lastRouteStops = route.stops;
+      if (shoppingStopIdx >= route.stops.length) shoppingStopIdx = Math.max(0, route.stops.length - 1);
+
+      document.getElementById('routeStatsPill').textContent = `${route.stops.length} stop${route.stops.length === 1 ? '' : 's'} • ${items.length - unmatched.length} routed`;
+
+      renderDealSummaryBanner(items);
+      renderSVGMap(store.grid, route);
+      renderStopsSidebar(route.stops);
+      renderUnmatchedSidebar(unmatched);
+      renderShoppingDock(route.stops, items.length);
+    }
+
+    function renderDealSummaryBanner(items) {
+      const summaries = Object.keys(DEFAULT_STORES).map(key => {
+        const b = computeStoreBasket(key, items);
+        return { key, name: storeLayouts[key].name, ...b };
+      }).filter(s => s.pricedCount > 0)
+        .sort((a, b) => b.pricedCount - a.pricedCount || a.total - b.total);
+
+      const el = document.getElementById('dealSummaryText');
+      if (!summaries.length) {
+        el.innerHTML = `<strong>Best Store:</strong> No priced matches yet. Tap <strong>Manage Store Prices</strong> to add local prices.`;
+        return;
+      }
+
+      const best = summaries[0];
+      const adWinner = [...summaries].sort((a, b) => b.weeklyAdCount - a.weeklyAdCount || a.total - b.total)[0];
+      const splitTip = (adWinner && adWinner.key !== best.key && adWinner.weeklyAdCount >= 2)
+        ? ` <span class="text-indigo-700 font-semibold">• Split-trip tip:</span> ${adWinner.name} has <strong>${adWinner.weeklyAdCount} Weekly Ad</strong> deals on your list.`
+        : '';
+
+      el.innerHTML = `<strong>Best Priced Basket:</strong> <span class="text-emerald-700 font-extrabold">${best.name}</span> (~<strong>$${best.total.toFixed(2)}</strong> across ${best.pricedCount}/${best.totalItems} items priced).${splitTip}`;
+    }
+
+    function renderSVGMap(grid, route) {
+      const store = storeLayouts[currentStoreKey];
+      const cellW = 112, cellH = 80, gap = 8, pad = 12;
+      const totalW = pad * 2 + store.cols * cellW + (store.cols - 1) * gap;
+      const totalH = pad * 2 + store.rows * cellH + (store.rows - 1) * gap;
+      const center = (r, c) => ({ x: pad + c * (cellW + gap) + cellW / 2, y: pad + r * (cellH + gap) + cellH / 2 });
+
+      const stopByIdx = {};
+      route.stops.forEach(s => { stopByIdx[s.cellIdx] = s; });
+
+      let svg = `<svg viewBox="0 0 ${totalW} ${totalH}" class="w-full h-auto block select-none" style="max-height: ${appMode === 'shopping' ? '64vh' : '480px'}">`;
+
+      grid.forEach((cell, idx) => {
+        const x = pad + cell.c * (cellW + gap);
+        const y = pad + cell.r * (cellH + gap);
+        const palette = TYPE_COLORS[cell.type] || TYPE_COLORS.aisle;
+        const stop = stopByIdx[idx];
+        const isCurrentShopStop = appMode === 'shopping' && route.stops[shoppingStopIdx]?.cellIdx === idx;
+
+        svg += `<g onclick="handleCellClick(${idx})" class="cursor-pointer">`;
+        svg += `<rect x="${x}" y="${y}" width="${cellW}" height="${cellH}" rx="12" fill="${palette.fill}" stroke="${isCurrentShopStop ? '#4f46e5' : palette.stroke}" stroke-width="${isCurrentShopStop ? '3.5' : (stop ? '2.2' : '1.2')}" />`;
+
+        if (cell.type !== 'walkway') {
+          const shortName = cell.name.length > 16 ? cell.name.slice(0, 15) + '…' : cell.name;
+          svg += `<text x="${x + 10}" y="${y + 24}" font-size="11" font-weight="800" fill="${palette.text}">${escapeXml(shortName)}</text>`;
+          svg += `<text x="${x + 10}" y="${y + 39}" font-size="9" font-weight="600" fill="${palette.text}" opacity="0.7">${cell.type.toUpperCase()}</text>`;
+
+          if (editLayoutMode) {
+            svg += `<g onclick="event.stopPropagation(); deleteZoneByIndex(${idx});" aria-label="Delete zone">`;
+            svg += `<circle cx="${x + cellW - 14}" cy="${y + 14}" r="9.5" fill="#fee2e2" stroke="#ef4444" stroke-width="1.2" />`;
+            svg += `<text x="${x + cellW - 14}" y="${y + 18}" text-anchor="middle" font-size="12" font-weight="800" fill="#dc2626">×</text>`;
+            svg += `</g>`;
+          } else if (stop) {
+            const done = stop.items.filter(it => checkedItems[it.name.toLowerCase()]).length;
+            svg += `<text x="${x + 10}" y="${y + 68}" font-size="9.5" font-weight="800" fill="${done === stop.items.length ? '#047857' : '#312e81'}">${done}/${stop.items.length} picked</text>`;
+          }
+        } else if (editLayoutMode) {
+          svg += `<text x="${x + cellW / 2}" y="${y + cellH / 2 + 4}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#94a3b8">+ Add zone</text>`;
+        }
+        svg += `</g>`;
+      });
+
+      if (!editLayoutMode && route.stops.length > 0) {
+        const pts = [center(route.start.r, route.start.c), ...route.stops.map(s => center(s.cell.r, s.cell.c)), center(route.end.r, route.end.c)];
+        const d = pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ');
+        svg += `<path d="${d}" fill="none" stroke="#4f46e5" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity="0.22" />`;
+        svg += `<path d="${d}" fill="none" stroke="#4f46e5" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" class="route-path-animated" />`;
+
+        route.stops.forEach((s, i) => {
+          const p = center(s.cell.r, s.cell.c);
+          const allDone = s.items.every(it => checkedItems[it.name.toLowerCase()]);
+          const isCur = appMode === 'shopping' && i === shoppingStopIdx;
+          svg += `<g onclick="focusStop(${i})" class="cursor-pointer stop-pulse">`;
+          svg += `<circle cx="${p.x + 30}" cy="${p.y + 18}" r="${isCur ? 15 : 13}" fill="${allDone ? '#10b981' : (isCur ? '#4f46e5' : '#0f172a')}" stroke="#ffffff" stroke-width="2.5" />`;
+          svg += `<text x="${p.x + 30}" y="${p.y + 22.5}" text-anchor="middle" font-size="11.5" font-weight="800" fill="#ffffff">${s.stopNumber}</text>`;
+          svg += `</g>`;
+        });
+      }
+
+      svg += `</svg>`;
+      document.getElementById('mapContainer').innerHTML = svg;
+    }
+
+    function renderStopsSidebar(stops) {
+      const container = document.getElementById('stopsListContainer');
+      if (!stops.length) {
+        container.innerHTML = `<p class="text-xs text-slate-400 italic py-3 text-center">No routed items yet. Paste or scan your grocery list above.</p>`;
+        return;
+      }
+      container.innerHTML = stops.map((s, sIdx) => {
+        const itemsHtml = s.items.map(it => {
+          const key = it.name.toLowerCase();
+          const checked = !!checkedItems[key];
+          const priceEntry = getStorePriceEntry(currentStoreKey, it.name);
+          const photo = nichePhotos[`${currentStoreKey}::${key}`];
+
+          if (it.uncertain) {
+            return `
+              <div class="p-2 rounded-xl bg-amber-50 border border-amber-200 flex flex-col gap-1.5">
+                <div class="text-[11px] font-bold text-amber-900">? Cursive flag: confirm item</div>
+                <div class="flex flex-wrap gap-1.5">
+                  ${it.options.map(opt => `<button onclick="confirmUncertainItem('${escapeAttr(it.raw)}', '${escapeAttr(opt)}')" class="px-2 py-1 rounded-lg bg-white border border-amber-300 text-xs font-bold text-amber-900 hover:bg-amber-100">${escapeXml(opt)}</button>`).join('')}
+                </div>
+              </div>
+            `;
+          }
+
+          return `
+            <div class="flex items-center justify-between gap-2 py-1">
+              <label class="flex items-center gap-2 min-w-0 cursor-pointer flex-1">
+                <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleItemCheck('${escapeAttr(key)}')" class="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 shrink-0" />
+                ${photo ? `<img src="${photo}" alt="" class="w-6 h-6 rounded object-cover border border-slate-200 shrink-0" />` : ''}
+                <span class="text-xs font-semibold ${checked ? 'line-through text-slate-400' : 'text-slate-800'} truncate">${escapeXml(it.name)}</span>
+                ${priceEntry ? `<span class="text-[10px] font-extrabold ${priceEntry.type === 'weekly_ad' ? 'bg-amber-100 text-amber-900' : 'bg-slate-200 text-slate-700'} px-1.5 py-0.5 rounded shrink-0">$${Number(priceEntry.price).toFixed(2)}${priceEntry.type === 'weekly_ad' ? ' AD' : ''}</span>` : ''}
+              </label>
+              <button onclick="openCantFindModal('${escapeAttr(it.name)}')" class="text-[10px] font-bold text-amber-700 hover:underline shrink-0">Can't find?</button>
+            </div>
+          `;
+        }).join('');
+
+        return `
+          <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-2.5">
+            <div class="flex items-center justify-between gap-2 mb-1.5">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-6 h-6 rounded-full bg-indigo-600 text-white text-[11px] font-extrabold flex items-center justify-center shrink-0">${s.stopNumber}</span>
+                <span class="text-xs font-extrabold text-slate-900 truncate">${escapeXml(s.cell.name)}</span>
+              </div>
+              <button onclick="focusStop(${sIdx}); setAppMode('shopping');" class="text-[10px] font-bold text-indigo-600 hover:underline shrink-0">Shop →</button>
+            </div>
+            <div class="flex flex-col divide-y divide-slate-200/70">${itemsHtml}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderUnmatchedSidebar(unmatched) {
+      const card = document.getElementById('unmatchedCard');
+      card.classList.toggle('hidden', unmatched.length === 0);
+      document.getElementById('unmatchedListContainer').innerHTML = unmatched.map(it => {
+        if (it.uncertain) {
+          return `
+            <div class="p-2 rounded-xl bg-white border border-amber-300 flex flex-col gap-1.5">
+              <span class="text-[11px] font-bold text-amber-900">Confirm cursive: ${escapeXml(it.raw)}</span>
+              <div class="flex flex-wrap gap-1.5">
+                ${it.options.map(opt => `<button onclick="confirmUncertainItem('${escapeAttr(it.raw)}', '${escapeAttr(opt)}')" class="px-2 py-1 rounded-lg bg-amber-100 text-amber-900 text-xs font-bold">${escapeXml(opt)}</button>`).join('')}
+              </div>
+            </div>
+          `;
+        }
+        return `
+          <div class="flex items-center justify-between gap-2 bg-white border border-amber-200 rounded-xl px-2.5 py-2">
+            <span class="text-xs font-bold text-slate-800 truncate">${escapeXml(it.name)}</span>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button onclick="openCantFindModal('${escapeAttr(it.name)}')" class="text-[10px] font-bold text-amber-700 hover:underline">Help</button>
+              <button onclick="openNicheModal('${escapeAttr(it.name)}')" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[10px] font-bold">Assign</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderShoppingDock(stops, totalItems) {
+      const badge = document.getElementById('dockStopBadge');
+      const nameEl = document.getElementById('dockStopName');
+      const listEl = document.getElementById('dockItemsContainer');
+      const prevBtn = document.getElementById('dockPrevBtn');
+      const nextBtn = document.getElementById('dockNextBtn');
+
+      const checkedCount = Object.values(checkedItems).filter(Boolean).length;
+      const pct = totalItems ? Math.min(100, Math.round((checkedCount / totalItems) * 100)) : 0;
+      document.getElementById('dockProgressLabel').textContent = `${checkedCount} of ${totalItems} items checked (${pct}%)`;
+      document.getElementById('dockProgressBar').style.width = `${pct}%`;
+
+      if (!stops.length) {
+        badge.textContent = 'Done';
+        nameEl.textContent = 'No stops routed';
+        listEl.innerHTML = `<p class="text-xs text-slate-500 py-2">Switch to Plan mode to add grocery items.</p>`;
+        prevBtn.disabled = true; nextBtn.disabled = true;
+        return;
+      }
+
+      const stop = stops[shoppingStopIdx];
+      badge.textContent = `Stop ${stop.stopNumber} of ${stops.length}`;
+      nameEl.textContent = stop.cell.name;
+      prevBtn.disabled = shoppingStopIdx <= 0;
+      nextBtn.disabled = shoppingStopIdx >= stops.length - 1;
+
+      listEl.innerHTML = stop.items.map(it => {
+        const key = it.name.toLowerCase();
+        const checked = !!checkedItems[key];
+        const priceEntry = getStorePriceEntry(currentStoreKey, it.name);
+        const photo = nichePhotos[`${currentStoreKey}::${key}`];
+
+        return `
+          <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl border ${checked ? 'bg-emerald-50 border-emerald-200' : 'bg-slate-50 border-slate-200'}">
+            <label class="flex items-center gap-3 min-w-0 flex-1 cursor-pointer">
+              <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleItemCheck('${escapeAttr(key)}')" class="w-6 h-6 rounded-lg text-emerald-600 focus:ring-emerald-500 shrink-0" />
+              ${photo ? `<img src="${photo}" alt="" class="w-9 h-9 rounded-lg object-cover border border-slate-200 shrink-0" />` : ''}
+              <div class="min-w-0">
+                <div class="text-sm font-extrabold ${checked ? 'line-through text-emerald-700' : 'text-slate-900'} truncate">${escapeXml(it.name)}</div>
+                ${priceEntry ? `<span class="text-[10px] font-bold ${priceEntry.type === 'weekly_ad' ? 'text-amber-700' : 'text-slate-500'}">$${Number(priceEntry.price).toFixed(2)}/${escapeXml(priceEntry.unit || 'ea')}${priceEntry.type === 'weekly_ad' ? ' · Weekly Ad' : ''}</span>` : ''}
+              </div>
+            </label>
+            <button onclick="openCantFindModal('${escapeAttr(it.name)}')" class="tap-clean px-2.5 py-1.5 rounded-lg bg-amber-100 text-amber-900 text-[11px] font-bold shrink-0">Can't find?</button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function focusStop(idx) { shoppingStopIdx = idx; renderAll(); }
+    function stepShoppingStop(delta) { shoppingStopIdx = Math.max(0, Math.min(lastRouteStops.length - 1, shoppingStopIdx + delta)); renderAll(); }
+    function toggleItemCheck(key) { checkedItems[key] = !checkedItems[key]; renderAll(); }
+
+    /*************************************************************************
+     * 7. LAYOUT EDITOR: RESIZE, ADD, EDIT, DELETE
+     *************************************************************************/
+    function handleCellClick(idx) {
+      if (editLayoutMode) { openEditModal(idx); return; }
+      const stopIdx = lastRouteStops.findIndex(s => s.cellIdx === idx);
+      if (stopIdx !== -1) focusStop(stopIdx);
+    }
+
+    function resizeGrid(dRows, dCols) {
+      const store = storeLayouts[currentStoreKey];
+      const nextR = Math.max(MIN_DIM, Math.min(MAX_DIM, store.rows + dRows));
+      const nextC = Math.max(MIN_DIM, Math.min(MAX_DIM, store.cols + dCols));
+      if (nextR === store.rows && nextC === store.cols) {
+        showToast(`Grid size must stay between ${MIN_DIM} and ${MAX_DIM}`);
+        return;
+      }
+      const map = new Map();
+      store.grid.forEach(c => map.set(`${c.r},${c.c}`, c));
+      const grid = [];
+      for (let r = 0; r < nextR; r++) {
+        for (let c = 0; c < nextC; c++) {
+          grid.push(map.get(`${r},${c}`) || { r, c, name:'Walkway', type:'walkway', keywords:[] });
+        }
+      }
+      store.rows = nextR; store.cols = nextC; store.grid = grid;
+      saveJSON(KEY_LAYOUTS, storeLayouts);
+      renderAll();
+      showToast(`Resized to ${nextR}×${nextC}`);
+    }
+
+    function deleteZoneByIndex(idx) {
+      const cell = storeLayouts[currentStoreKey].grid[idx];
+      if (!cell || cell.type === 'walkway') return;
+      const old = cell.name;
+      cell.name = 'Walkway'; cell.type = 'walkway'; cell.keywords = [];
+      saveJSON(KEY_LAYOUTS, storeLayouts);
+      renderAll();
+      showToast(`Deleted "${old}"`);
+    }
+
+    function deleteActiveZone() {
+      if (activeEditCellIdx !== null) deleteZoneByIndex(activeEditCellIdx);
+      closeEditModal();
+    }
+
+    function openEditModal(idx) {
+      activeEditCellIdx = idx;
+      const cell = storeLayouts[currentStoreKey].grid[idx];
+      document.getElementById('editModalCoord').textContent = `Row ${cell.r + 1}, Col ${cell.c + 1} • ${storeLayouts[currentStoreKey].name}`;
+      document.getElementById('editCellName').value = cell.type === 'walkway' ? '' : cell.name;
+      document.getElementById('editCellType').value = cell.type === 'walkway' ? 'aisle' : cell.type;
+      document.getElementById('editCellKeywords').value = (cell.keywords || []).join(', ');
+      document.getElementById('deleteZoneBtn').classList.toggle('hidden', cell.type === 'walkway');
+      const m = document.getElementById('cellEditModal');
+      m.classList.remove('hidden'); m.classList.add('flex');
+    }
+    function closeEditModal() {
+      const m = document.getElementById('cellEditModal');
+      m.classList.add('hidden'); m.classList.remove('flex');
+      activeEditCellIdx = null;
+    }
+    function saveCellEdit(e) {
+      e.preventDefault();
+      if (activeEditCellIdx === null) return;
+      const cell = storeLayouts[currentStoreKey].grid[activeEditCellIdx];
+      const name = document.getElementById('editCellName').value.trim();
+      if (!name) return;
+      cell.name = name;
+      cell.type = document.getElementById('editCellType').value;
+      cell.keywords = document.getElementById('editCellKeywords').value.split(',').map(s => s.trim()).filter(Boolean);
+      saveJSON(KEY_LAYOUTS, storeLayouts);
+      closeEditModal();
+      renderAll();
+      showToast(`Saved "${name}"`);
+    }
+    function resetCurrentStoreLayout() {
+      storeLayouts[currentStoreKey] = deepClone(DEFAULT_STORES[currentStoreKey]);
+      saveJSON(KEY_LAYOUTS, storeLayouts);
+      renderAll();
+      showToast(`Reset ${storeLayouts[currentStoreKey].name} layout`);
+    }
+
+    /*************************************************************************
+     * 8. SCAN PHOTO, SHARE URL, STORE PRICES MODAL, NICHE PHOTO & HELPERS
+     *************************************************************************/
+    function openScanModal() { const m = document.getElementById('scanModal'); m.classList.remove('hidden'); m.classList.add('flex'); }
+    function closeScanModal() { const m = document.getElementById('scanModal'); m.classList.add('hidden'); m.classList.remove('flex'); }
+    function handleScanPhotoSelected(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        document.getElementById('scanPreviewImg').src = ev.target.result;
+        document.getElementById('scanPreviewWrap').classList.remove('hidden');
+      };
+      reader.readAsDataURL(file);
+    }
+    function simulateOCR() {
+      document.getElementById('scanTranscriptInput').value = ['ground beef', 'milk', 'butter', '?tarragon/oregano?', 'canned corn', 'sumac'].join('\n');
+      showToast('Simulated OCR extracted 6 items');
+    }
+    function applyScannedList(replace) {
+      const val = document.getElementById('scanTranscriptInput').value.trim();
+      if (!val) return;
+      const box = document.getElementById('groceryInput');
+      box.value = replace ? val : `${box.value.trim()}\n${val}`.trim();
+      saveJSON(KEY_LIST, box.value);
+      closeScanModal();
+      renderAll();
+      showToast('List updated & routed');
+    }
+
+    function shareCurrentList() {
+      const list = document.getElementById('groceryInput').value || '';
+      const encoded = btoa(unescape(encodeURIComponent(list)));
+      const url = `${location.origin}${location.pathname}#list=${encoded}`;
+      const ta = document.createElement('textarea');
+      ta.value = url;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); showToast('Shareable list link copied!'); }
+      catch { showToast('Could not copy link'); }
+      document.body.removeChild(ta);
+    }
+
+    function openDealsModal() {
+      renderDealsModalList();
+      const m = document.getElementById('dealsModal');
+      m.classList.remove('hidden'); m.classList.add('flex');
+    }
+    function closeDealsModal() {
+      const m = document.getElementById('dealsModal');
+      m.classList.add('hidden'); m.classList.remove('flex');
+    }
+    function renderDealsModalList() {
+      const dict = priceData?.stores?.[currentStoreKey]?.prices || {};
+      const entries = Object.entries(dict);
+      document.getElementById('dealsListContainer').innerHTML = entries.length
+        ? entries.map(([name, info]) => `
+          <div class="flex items-center justify-between px-3 py-2 rounded-xl ${info.type === 'weekly_ad' ? 'bg-amber-50 border-amber-200' : 'bg-slate-50 border-slate-200'} border text-xs">
+            <span class="font-bold text-slate-800">${escapeXml(name)} <span class="text-emerald-700 font-extrabold">— $${Number(info.price).toFixed(2)}/${escapeXml(info.unit || 'ea')}</span> ${info.type === 'weekly_ad' ? '<span class="ml-1 text-[10px] font-extrabold bg-amber-300 text-slate-900 px-1.5 py-0.5 rounded">AD</span>' : ''}</span>
+            <button onclick="removePrice('${escapeAttr(name)}')" class="text-rose-600 font-bold hover:underline">Remove</button>
+          </div>`).join('')
+        : `<p class="text-xs text-slate-400 text-center py-2">No prices saved for this store.</p>`;
+    }
+    function addPriceForStore(e) {
+      e.preventDefault();
+      const item = document.getElementById('dealItemInput').value.trim().toLowerCase();
+      const price = parseFloat(document.getElementById('dealPriceInput').value);
+      const type = document.getElementById('dealTypeInput').value;
+      if (!item || isNaN(price)) return;
+      if (!priceData.stores[currentStoreKey].prices) priceData.stores[currentStoreKey].prices = {};
+      priceData.stores[currentStoreKey].prices[item] = { price, unit: 'ea', type };
+      saveJSON(KEY_PRICES, priceData);
+      document.getElementById('dealItemInput').value = '';
+      document.getElementById('dealPriceInput').value = '';
+      renderDealsModalList();
+      renderAll();
+      showToast(`Saved $${price.toFixed(2)} for "${item}"`);
+    }
+    function removePrice(itemKey) {
+      delete priceData.stores[currentStoreKey].prices[itemKey];
+      saveJSON(KEY_PRICES, priceData);
+      renderDealsModalList();
+      renderAll();
+    }
+
+    function openNicheModal(itemName) {
+      activeNicheItem = itemName;
+      document.getElementById('nicheModalSubtitle').textContent = `Item: "${itemName}"`;
+      const grid = storeLayouts[currentStoreKey].grid;
+      const sel = document.getElementById('nicheZoneSelect');
+      sel.innerHTML = grid.map((c, idx) => (c.type !== 'walkway' && c.type !== 'entrance' && c.type !== 'checkout') ? `<option value="${idx}">${escapeXml(c.name)}</option>` : '').join('');
+
+      const existingPhoto = nichePhotos[`${currentStoreKey}::${itemName.toLowerCase()}`];
+      document.getElementById('nichePhotoPreviewWrap').classList.toggle('hidden', !existingPhoto);
+      if (existingPhoto) document.getElementById('nichePhotoPreview').src = existingPhoto;
+
+      const m = document.getElementById('nicheModal');
+      m.classList.remove('hidden'); m.classList.add('flex');
+    }
+    function closeNicheModal() { const m = document.getElementById('nicheModal'); m.classList.add('hidden'); m.classList.remove('flex'); activeNicheItem = null; }
+    function handleNichePhotoUpload(e) {
+      const file = e.target.files?.[0];
+      if (!file || !activeNicheItem) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        nichePhotos[`${currentStoreKey}::${activeNicheItem.toLowerCase()}`] = ev.target.result;
+        document.getElementById('nichePhotoPreview').src = ev.target.result;
+        document.getElementById('nichePhotoPreviewWrap').classList.remove('hidden');
+      };
+      reader.readAsDataURL(file);
+    }
+    function removeNichePhoto() {
+      if (!activeNicheItem) return;
+      delete nichePhotos[`${currentStoreKey}::${activeNicheItem.toLowerCase()}`];
+      document.getElementById('nichePhotoPreviewWrap').classList.add('hidden');
+    }
+    function saveNicheMemory() {
+      if (!activeNicheItem) return;
+      const idx = Number(document.getElementById('nicheZoneSelect').value);
+      const cell = storeLayouts[currentStoreKey].grid[idx];
+      if (!cell.keywords.includes(activeNicheItem.toLowerCase())) {
+        cell.keywords.push(activeNicheItem.toLowerCase());
+      }
+      saveJSON(KEY_LAYOUTS, storeLayouts);
+      saveJSON(KEY_PHOTOS, nichePhotos);
+      const itemName = activeNicheItem;
+      closeNicheModal();
+      renderAll();
+      showToast(`Saved "${itemName}" to ${cell.name}`);
+    }
+
+    function openCantFindModal(itemName) {
+      document.getElementById('cantFindItemTitle').textContent = itemName;
+      const info = SUBSTITUTES_DB[itemName.toLowerCase()] || {
+        look: 'Check the nearest endcap, International aisle, or ask an associate for the top shelf.',
+        subs: ['Store-brand equivalent', 'Closest fresh/frozen alternative']
+      };
+      document.getElementById('cantFindBody').innerHTML = `
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+          <div class="text-[11px] font-bold uppercase text-slate-500 mb-1">Where to look nearby</div>
+          <p class="text-xs font-semibold text-slate-800">${escapeXml(info.look)}</p>
+        </div>
+        <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200">
+          <div class="text-[11px] font-bold uppercase text-emerald-700 mb-1">2 Quick Substitutes</div>
+          <ul class="list-disc list-inside text-xs font-semibold text-emerald-950 space-y-1">
+            ${info.subs.map(s => `<li>${escapeXml(s)}</li>`).join('')}
+          </ul>
+        </div>
+        <button onclick="closeCantFindModal(); openNicheModal('${escapeAttr(itemName)}')" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">
+          Found it elsewhere? Save new aisle
+        </button>
+      `;
+      const m = document.getElementById('cantFindModal');
+      m.classList.remove('hidden'); m.classList.add('flex');
+    }
+    function closeCantFindModal() { const m = document.getElementById('cantFindModal'); m.classList.add('hidden'); m.classList.remove('flex'); }
+
+    function escapeXml(str) { return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+    function escapeAttr(str) { return String(str).replace(/'/g,"\\'"); }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      const hash = location.hash;
+      if (hash && hash.startsWith('#list=')) {
+        try {
+          const decoded = decodeURIComponent(escape(atob(hash.slice(6))));
+          document.getElementById('groceryInput').value = decoded;
+          showToast('Loaded shared family grocery list!');
+        } catch {
+          document.getElementById('groceryInput').value = SAMPLE_GROCERY_LIST.join('\n');
+        }
+      } else {
+        const savedList = loadJSON(KEY_LIST, null);
+        document.getElementById('groceryInput').value = savedList !== null ? savedList : SAMPLE_GROCERY_LIST.join('\n');
+      }
+      renderAll();
+      loadExternalPrices();
+    });
+  </script>
+</body>
+</html>
