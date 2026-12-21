@@ -350,6 +350,7 @@
   </div>
 
   <script>
+    const GEMINI_MODEL = "gemini-3.5-flash-lite";
     const FALLBACK_PRICES = {
       last_updated: "2026-12-21 (fallback)",
       stores: {
@@ -814,7 +815,7 @@
       const match = uploadedDataUrl.match(/^data:(image\/[a-zA-Z0-9+.-]+);base64,(.+)$/);
       if (!match) { status.textContent = "Unsupported image encoding."; return; }
 
-      status.textContent = "Transcribing handwriting…";
+      status.textContent = `Transcribing handwriting with ${GEMINI_MODEL}…`;
       try {
         const imgEl = document.getElementById("scanPreview");
         let mimeType = match[1];
@@ -830,12 +831,11 @@
           base64Data = resized.split(",")[1];
         }
 
-        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`;
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(key)}`;
         const res = await fetch(endpoint, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            generationConfig: { thinkingConfig: { thinkingBudget: 0 } },
             contents: [{
               parts: [
                 { text: "Transcribe this handwritten grocery list one item per line with quantities if present. If a word is unclear, write ?guess1/guess2?. Plain text only." },
@@ -863,7 +863,7 @@
         }
 
         document.getElementById("listInput").value = text;
-        status.textContent = "Transcription loaded into list.";
+        status.textContent = `Transcription loaded (${GEMINI_MODEL}).`;
         renderAll();
       } catch (err) {
         status.textContent = `Transcription failed: ${err.message}`;
